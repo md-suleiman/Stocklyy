@@ -5,7 +5,7 @@ Consider a storekeeper issuing six cables. Two different decisions have to be ma
 | Question | Object-oriented programming | Event-driven programming |
 |---|---|---|
 | What organizes the program? | Objects own responsibilities and collaborate through methods. | A listener runs when an event occurs. The sequence depends on the user's actions. |
-| Stockly evidence | StockController receives a Movement request. Its constructor receives a StockService, whose move method owns the stock rule and ledger write. | The submit listener in workspace.js reads the form and calls the API. Before submission, input events call projection to display the estimated balance. |
+| Stockly evidence | StockController receives a Movement request. Its constructor receives a StockService, whose move method owns the stock rule and ledger write. | The submit listener in workspace.js reads the form and calls the API. Before submission, input events call updateStockInspector in page-controls.js to display the estimated balance. |
 | Enterprise application | A warehouse service can enforce one issuing rule for every caller. | A warehouse console can respond immediately as an operator changes a quantity or submits a receipt. |
 | Advantage | Both receipt and issue share a single transaction boundary and the same balance checks. Tests can supply an isolated database and clock. | Previewing a balance requires no database write. A later server response can display success or explain a refusal. |
 | Trade-off | Splitting every query into another class would make a short workflow harder to follow. Stockly keeps simple report queries in InsightsController. | A slow response can arrive after navigation. The render function compares a request counter before replacing page content. |

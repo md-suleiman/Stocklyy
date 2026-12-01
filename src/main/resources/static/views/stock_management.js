@@ -1,0 +1,254 @@
+import { escape } from "./format.js";
+export function stock_managementView({
+  error_message,
+  mode,
+  products,
+  selected_product_id,
+  success_message,
+}) {
+  let html = "";
+  html += `
+
+<div class="page-header">
+    <div class="page-title-group">
+        <h1 class="page-title">Stock Management</h1>
+        <p class="page-subtitle">Record incoming receipts and outgoing stock movements.</p>
+    </div>
+    <div class="page-actions">
+        <a href="/transactions" class="btn btn-secondary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+            <span>View Audit Logs</span>
+        </a>
+    </div>
+</div>
+
+
+`;
+  if (success_message) {
+    html += `
+    <div class="alert alert-success">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+        </svg>
+        <div>
+            <strong>Transaction Succeeded</strong><br>
+            <span>${escape(success_message)}</span>
+        </div>
+    </div>
+`;
+  }
+  if (error_message) {
+    html += `
+    <div class="alert alert-danger">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+        <div>
+            <strong>Operation Failed</strong><br>
+            <span>${escape(error_message)}</span>
+        </div>
+    </div>
+`;
+  }
+  html += `
+
+
+<div class="stock-workspace-layout">
+
+    <div class="card" style="margin-bottom: 0;">
+        <div class="card-header">
+            <div class="card-title-group">
+                <h2 class="card-title">Movement Console</h2>
+            </div>
+            <span class="card-subtitle">Select operation mode</span>
+        </div>
+        <div class="card-body">
+
+            <div class="segmented-control-bar">
+                <button type="button" id="tab-stock-in" class="segmented-tab `;
+  if (mode === "in") {
+    html += `active-in`;
+  }
+  html += `">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <polyline points="19 12 12 19 5 12"></polyline>
+                    </svg>
+                    <span>Stock In (Receive Shipments)</span>
+                </button>
+                <button type="button" id="tab-stock-out" class="segmented-tab `;
+  if (mode === "out") {
+    html += `active-out`;
+  }
+  html += `">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <line x1="12" y1="19" x2="12" y2="5"></line>
+                        <polyline points="5 12 12 5 19 12"></polyline>
+                    </svg>
+                    <span>Stock Out (Issue / Fulfill)</span>
+                </button>
+            </div>
+
+
+            <div id="panel-stock-in" class="stock-form-panel `;
+  if (mode === "in") {
+    html += `active`;
+  }
+  html += `">
+                <form method="POST" action="/stock/in" class="stock-form" data-kind="stock">
+                    <div class="form-group">
+                        <label class="form-label" for="stock-in-select">Select Product <span class="required">*</span></label>
+                        <select id="stock-in-select" name="product_id" class="form-control stock-product-select" required>
+                            <option value="">Choose a product from catalog...</option>
+                            `;
+  for (const p of products) {
+    html += `
+                                <option value="${escape(p.product_id)}" `;
+    if (Math.trunc(selected_product_id) === p.product_id) {
+      html += `selected`;
+    }
+    html += ` data-name="${escape(p.name)}" data-sku="${escape(p.sku)}" data-quantity="${escape(p.quantity)}" data-reorder="${escape(p.reorder_level)}">${escape(p.name)} (Current: ${escape(p.quantity)} units)</option>
+                            `;
+  }
+  html += `
+                        </select>
+                        <span class="form-text">Choose the active item being received into warehouse inventory.</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="stock-in-qty">Quantity to Receive <span class="required">*</span></label>
+                        <input type="number" id="stock-in-qty" name="quantity" class="form-control" min="1" required placeholder="Units count to add">
+                        <span class="form-text">Must be a whole positive integer greater than zero.</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="stock-in-reason">Reference / Purchase Remarks</label>
+                        <textarea id="stock-in-reason" name="reason" class="form-control" rows="3" placeholder="e.g., Supplier delivery PO #409, batch intake, warehouse replenishment"></textarea>
+                        <span class="form-text">Logged in audit trail for future traceability.</span>
+                    </div>
+
+                    <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border-color);">
+                        <button type="submit" class="btn btn-success" style="width: 100%;">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <line x1="12" y1="5" x2="12" y2="19"></line>
+                                <polyline points="19 12 12 19 5 12"></polyline>
+                            </svg>
+                            <span>Confirm Stock In</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+
+            <div id="panel-stock-out" class="stock-form-panel `;
+  if (mode === "out") {
+    html += `active`;
+  }
+  html += `">
+                <form method="POST" action="/stock/out" class="stock-form" data-kind="stock">
+                    <div class="form-group">
+                        <label class="form-label" for="stock-out-select">Select Product <span class="required">*</span></label>
+                        <select id="stock-out-select" name="product_id" class="form-control stock-product-select" required>
+                            <option value="">Choose a product from catalog...</option>
+                            `;
+  for (const p of products) {
+    html += `
+                                <option value="${escape(p.product_id)}" `;
+    if (Math.trunc(selected_product_id) === p.product_id) {
+      html += `selected`;
+    }
+    html += ` data-name="${escape(p.name)}" data-sku="${escape(p.sku)}" data-quantity="${escape(p.quantity)}" data-reorder="${escape(p.reorder_level)}">${escape(p.name)} (Current: ${escape(p.quantity)} units)</option>
+                            `;
+  }
+  html += `
+                        </select>
+                        <span class="form-text">Choose the active item being deducted or fulfilled.</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="stock-out-qty">Quantity to Remove <span class="required">*</span></label>
+                        <input type="number" id="stock-out-qty" name="quantity" class="form-control" min="1" required placeholder="Units count to deduct">
+                        <span class="form-text">Cannot exceed current available stock.</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="stock-out-reason">Reason / Customer Invoice Remarks</label>
+                        <textarea id="stock-out-reason" name="reason" class="form-control" rows="3" placeholder="e.g., Customer invoice #8812, retail walk-in sale, write-off"></textarea>
+                        <span class="form-text">Logged in audit trail for transaction tracking.</span>
+                    </div>
+
+                    <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border-color);">
+                        <button type="submit" class="btn btn-danger" style="width: 100%;">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <line x1="12" y1="19" x2="12" y2="5"></line>
+                                <polyline points="5 12 12 5 19 12"></polyline>
+                            </svg>
+                            <span>Confirm Stock Out</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+
+    <div class="live-preview-card">
+        <div class="preview-badge-header">
+            <span style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary);">Product Inspector</span>
+            <span id="inspector-status-badge" class="badge badge-secondary">Select Product</span>
+        </div>
+        <div class="preview-body">
+            <div class="preview-product-banner">
+                <div class="preview-avatar">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                    </svg>
+                </div>
+                <div class="preview-title-group">
+                    <span id="inspector-product-name" class="preview-name">No product selected</span>
+                    <span id="inspector-product-sku" class="preview-sku">Select from the dropdown</span>
+                </div>
+            </div>
+
+            <div class="preview-metric-box">
+                <div class="preview-metric-item">
+                    <span class="preview-metric-label">Current Stock</span>
+                    <span id="inspector-current-stock" class="preview-metric-val">0 units</span>
+                </div>
+                <div class="preview-metric-item">
+                    <span class="preview-metric-label">Reorder Level</span>
+                    <span id="inspector-reorder-level" class="preview-metric-val">10 units</span>
+                </div>
+            </div>
+
+            <div class="preview-metric-box" style="background-color: var(--primary-blue-subtle); border-color: var(--primary-blue-border);">
+                <div class="preview-metric-item">
+                    <span class="preview-metric-label" style="color: var(--primary-blue);">Projected Balance</span>
+                    <span id="inspector-projected-stock" class="preview-metric-val" style="color: var(--primary-blue);">0 units</span>
+                </div>
+            </div>
+
+
+            <div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 6px;">
+                    <span>Inventory Level Gauge</span>
+                </div>
+                <div class="category-progress-track">
+                    <div id="inspector-meter-fill" class="category-progress-fill" style="width: 0%; background-color: var(--primary-blue);"></div>
+                </div>
+            </div>
+
+            <div style="font-size: 0.75rem; color: var(--text-muted); line-height: 1.4; border-top: 1px solid var(--border-color-subtle); padding-top: 12px;">
+                Select a product and quantity to preview the resulting balance.
+            </div>
+        </div>
+    </div>
+</div>`;
+  return html;
+}

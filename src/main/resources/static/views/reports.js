@@ -1,0 +1,314 @@
+import { escape, money } from "./format.js";
+export function reportsView({
+  category_breakdown,
+  low_stock,
+  out_of_stock,
+  summary,
+}) {
+  let html = "";
+  html += `
+
+<div class="page-header">
+    <div class="page-title-group">
+        <h1 class="page-title">Reports &amp; Analytics</h1>
+        <p class="page-subtitle">Real-time inventory valuation, stock health diagnostics, and verified data exports.</p>
+    </div>
+    <div class="page-actions">
+        <a href="/api/reports/export/products" class="btn btn-secondary" title="Export product catalog as RFC 4180 CSV">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Export Products CSV</span>
+        </a>
+        <a href="/api/reports/export/transactions" class="btn btn-primary" title="Export transaction log as RFC 4180 CSV">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Export Transactions CSV</span>
+        </a>
+    </div>
+</div>
+
+
+<div class="summary-metric-bar">
+    <div class="summary-metric-item">
+        <span class="summary-metric-label">Active Products</span>
+        <span class="summary-metric-val">${escape(summary.total_active_products)}</span>
+    </div>
+    <div class="summary-metric-item">
+        <span class="summary-metric-label">Total Units on Hand</span>
+        <span class="summary-metric-val">${escape(summary.total_units)}</span>
+    </div>
+    <div class="summary-metric-item">
+        <span class="summary-metric-label">Total Inventory Value</span>
+        <span class="summary-metric-val" style="color: var(--primary-blue);">${escape(money(summary.total_value))}</span>
+    </div>
+    <div class="summary-metric-item">
+        <span class="summary-metric-label">Low Stock Products</span>
+        <span class="summary-metric-val" style="color: var(--warning);">${escape(summary.low_stock_count)}</span>
+    </div>
+    <div class="summary-metric-item">
+        <span class="summary-metric-label">Out of Stock Products</span>
+        <span class="summary-metric-val" style="color: var(--danger);">${escape(summary.out_of_stock_count)}</span>
+    </div>
+</div>
+
+
+<div class="grid grid-2">
+
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title-group">
+                <h2 class="card-title">Category Valuation &amp; Distribution</h2>
+                <span class="card-subtitle">Aggregated inventory volume by catalog category</span>
+            </div>
+        </div>
+        <div class="card-body no-padding">
+            `;
+  if (category_breakdown.length) {
+    html += `
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Category</th>
+                                <th style="width: 80px; text-align: center;">SKUs</th>
+                                <th style="width: 140px;">Volume Share</th>
+                                <th style="text-align: right;">Total Units</th>
+                                <th style="text-align: right;">Valuation</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            `;
+    for (const cat of category_breakdown) {
+      html += `
+                                <tr>
+                                    <td>
+                                        <div style="display: flex; align-items: center; gap: 8px;">
+                                            <span class="cell-product-name">${escape(cat.category)}</span>
+                                        </div>
+                                    </td>
+                                    <td style="text-align: center;" class="cell-muted">${escape(cat.product_count)}</td>
+                                    <td>
+                                        `;
+      const vol_pct =
+        summary.total_units > 0
+          ? Number(
+              ((cat.total_quantity / summary.total_units) * 100).toFixed(1),
+            )
+          : 0;
+      html += `
+                                        <div style="display: flex; align-items: center; gap: 8px;">
+                                            <div style="flex: 1; height: 6px; background-color: var(--border-color); border-radius: 999px; overflow: hidden;">
+                                                <div style="width: ${escape(vol_pct)}%; height: 100%; background-color: var(--primary-blue); border-radius: 999px;"></div>
+                                            </div>
+                                            <span style="font-size: 0.75rem; color: var(--text-muted); width: 32px; text-align: right; font-variant-numeric: tabular-nums;">${escape(vol_pct)}%</span>
+                                        </div>
+                                    </td>
+                                    <td style="text-align: right; font-weight: 600; font-variant-numeric: tabular-nums;">${escape(cat.total_quantity)}</td>
+                                    <td style="text-align: right; font-weight: 600; color: var(--primary-blue); font-variant-numeric: tabular-nums;">${escape(money(cat.total_value))}</td>
+                                </tr>
+                            `;
+    }
+    html += `
+                        </tbody>
+                    </table>
+                </div>
+            `;
+  } else {
+    html += `
+                <div class="empty-state">
+                    <div class="empty-state-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="18" y1="20" x2="18" y2="10"></line>
+                            <line x1="12" y1="20" x2="12" y2="4"></line>
+                            <line x1="6" y1="20" x2="6" y2="14"></line>
+                        </svg>
+                    </div>
+                    <div class="empty-state-title">No category data recorded</div>
+                </div>
+            `;
+  }
+  html += `
+        </div>
+    </div>
+
+
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title-group">
+                <h2 class="card-title">Stock Depletions (Out of Stock)</h2>
+                <span class="card-subtitle">Zero on-hand units requiring immediate replenishment</span>
+            </div>
+            `;
+  if (out_of_stock.length) {
+    html += `
+                <span class="badge badge-danger">
+                    <span class="badge-dot"></span>
+                    <span>${escape(out_of_stock.length)} Critical</span>
+                </span>
+            `;
+  }
+  html += `
+        </div>
+        <div class="card-body no-padding">
+            `;
+  if (out_of_stock.length) {
+    html += `
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Product Name</th>
+                                <th>SKU</th>
+                                <th>Category</th>
+                                <th style="text-align: right;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            `;
+    for (const p of out_of_stock) {
+      html += `
+                                <tr>
+                                    <td>
+                                        <div class="cell-product-name">${escape(p.name)}</div>
+                                    </td>
+                                    <td>
+                                        <span class="cell-sku">${escape(p.sku)}</span>
+                                    </td>
+                                    <td class="cell-muted">${escape(p.category)}</td>
+                                    <td style="text-align: right;">
+                                        <a href="/stock?mode=in&amp;product_id=${escape(p.product_id)}" class="btn btn-secondary btn-sm" title="Receive stock for ${escape(p.name)}">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                <line x1="12" y1="5" x2="12" y2="19"></line>
+                                                <polyline points="19 12 12 19 5 12"></polyline>
+                                            </svg>
+                                            <span>Restock</span>
+                                        </a>
+                                    </td>
+                                </tr>
+                            `;
+    }
+    html += `
+                        </tbody>
+                    </table>
+                </div>
+            `;
+  } else {
+    html += `
+                <div class="empty-state">
+                    <div class="empty-state-icon" style="color: var(--success); background-color: var(--success-bg);">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                        </svg>
+                    </div>
+                    <div class="empty-state-title">No zero-stock depletions</div>
+                    <p class="empty-state-desc">All products in the active catalog have at least 1 unit in stock.</p>
+                </div>
+            `;
+  }
+  html += `
+        </div>
+    </div>
+</div>
+
+
+<div class="card">
+    <div class="card-header">
+        <div class="card-title-group">
+            <h2 class="card-title">Low Stock Reorder Exceptions</h2>
+            <span class="card-subtitle">Products operating at or below designated threshold minimums</span>
+        </div>
+        `;
+  if (low_stock.length) {
+    html += `
+            <span class="badge badge-warning">
+                <span class="badge-dot"></span>
+                <span>${escape(low_stock.length)} Attention Required</span>
+            </span>
+        `;
+  }
+  html += `
+    </div>
+    <div class="card-body no-padding">
+        `;
+  if (low_stock.length) {
+    html += `
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 130px;">Product Code</th>
+                            <th>Product Name</th>
+                            <th style="width: 140px;">Category</th>
+                            <th style="width: 130px; text-align: right;">Current Stock</th>
+                            <th style="width: 130px; text-align: right;">Reorder Level</th>
+                            <th style="width: 140px; text-align: center;">Status</th>
+                            <th style="width: 130px; text-align: right;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        `;
+    for (const p of low_stock) {
+      html += `
+                            <tr>
+                                <td>
+                                    <span class="cell-sku">${escape(p.sku)}</span>
+                                </td>
+                                <td>
+                                    <div class="cell-product-name">${escape(p.name)}</div>
+                                </td>
+                                <td class="cell-muted">${escape(p.category)}</td>
+                                <td style="text-align: right; font-weight: 700; color: var(--warning); font-variant-numeric: tabular-nums;">
+                                    ${escape(p.quantity)} units
+                                </td>
+                                <td style="text-align: right; font-variant-numeric: tabular-nums;" class="cell-muted">
+                                    ${escape(p.reorder_level)} units
+                                </td>
+                                <td style="text-align: center;">
+                                    <span class="badge badge-warning">
+                                        <span class="badge-dot"></span>
+                                        <span>Low Stock</span>
+                                    </span>
+                                </td>
+                                <td style="text-align: right;">
+                                    <a href="/stock?mode=in&amp;product_id=${escape(p.product_id)}" class="btn btn-secondary btn-sm" title="Initiate stock receipt">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                                            <polyline points="19 12 12 19 5 12"></polyline>
+                                        </svg>
+                                        <span>Restock</span>
+                                    </a>
+                                </td>
+                            </tr>
+                        `;
+    }
+    html += `
+                    </tbody>
+                </table>
+            </div>
+        `;
+  } else {
+    html += `
+            <div class="empty-state">
+                <div class="empty-state-icon" style="color: var(--success); background-color: var(--success-bg);">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                        <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                    </svg>
+                </div>
+                <div class="empty-state-title">No products are currently in the low-stock reorder range.</div>
+                <p class="empty-state-desc">Out-of-stock products are listed separately above.</p>
+            </div>
+        `;
+  }
+  html += `
+    </div>
+</div>`;
+  return html;
+}

@@ -1,7 +1,11 @@
 const { chromium } = require("playwright-core");
 const assert = require("node:assert/strict");
 const origin = process.env.STOCKLY_PREVIEW_ORIGIN || "http://127.0.0.1:5091";
-if (origin !== "http://127.0.0.1:5091" && !/^https:\/\/stockly-java-preview[a-z0-9-]*\.onrender\.com$/.test(origin)) throw Error("Select a disposable Stockly preview.");
+if (
+  origin !== "http://127.0.0.1:5091" &&
+  !/^https:\/\/stockly-java-preview[a-z0-9-]*\.onrender\.com$/.test(origin)
+)
+  throw Error("Select a disposable Stockly preview.");
 (async () => {
   const browser = await chromium.launch({
     channel: process.env.BROWSER_CHANNEL || "msedge",
@@ -38,53 +42,61 @@ if (origin !== "http://127.0.0.1:5091" && !/^https:\/\/stockly-java-preview[a-z0
     const sku = "QA-" + Date.now(),
       title = "Test " + sku;
     await visit("/products/add");
-    await page.getByLabel("Product name").fill(title);
-    await page.getByLabel("Product code").fill(sku);
-    await page.getByLabel("Unit price").fill("10.50");
-    await page.getByLabel("Opening quantity").fill("2");
-    await page.getByLabel("Reorder level").fill("3");
-    await saved("Save product", "Product saved");
-    const product = page.getByRole("link", { name: title, exact: true });
-    await product.click();
-    await page.getByLabel("Unit price").fill("11");
-    await saved("Save product", "Product saved");
-    await page.getByLabel("Search", { exact: true }).fill(sku);
-    await page.getByRole("button", { name: "Apply filters" }).click();
-    await product.waitFor();
-    await saved("Archive", "Product archived");
-    await page.getByLabel("Visibility").selectOption("true");
-    await page.getByRole("button", { name: "Apply filters" }).click();
+    await page.locator("#name").fill(title);
+    await page.locator("#sku").fill(sku);
+    await page.locator("#price").fill("10.50");
+    await page.locator("#quantity").fill("2");
+    await page.locator("#reorder_level").fill("3");
+    await saved("Save Product", "Product saved");
+    const row = page.locator("tbody tr").filter({ hasText: sku });
+    await row.getByTitle("Edit Product").click();
+    await page.locator("#price").fill("11");
+    await saved("Update Product", "Product saved");
+    await page.locator("#search-input").fill(sku);
+    await page.getByRole("button", { name: "Filter", exact: true }).click();
+    await row.locator("[data-op=archive]").click();
+    await page
+      .getByRole("status")
+      .filter({ hasText: "Product archived" })
+      .waitFor();
+    await page.locator("#show-archived").check();
     await saved("Restore", "Product restored");
     await visit("/stock");
-    await page
-      .locator("select[name=productId]")
-      .selectOption({ label: title + " · " + sku });
-    await page.getByLabel("Quantity").fill("4");
-    await saved("Record movement", "6 on hand");
-    await page
-      .locator("select[name=productId]")
-      .selectOption({ label: title + " · " + sku });
-    await page.locator("select[name=direction]").selectOption("out");
-    await page.getByLabel("Quantity").fill("7");
+    const id = await page
+      .locator("#stock-in-select option")
+      .evaluateAll(
+        (opts, sku) => opts.find((o) => o.dataset.sku === sku).value,
+        sku,
+      );
+    await page.locator("#stock-in-select").selectOption(id);
+    await page.locator("#stock-in-qty").fill("4");
+    assert.equal(
+      await page.locator("#inspector-projected-stock").textContent(),
+      "6 units",
+    );
+    await saved("Confirm Stock In", "6 on hand");
+    await page.locator("#tab-stock-out").click();
+    await page.locator("#stock-out-select").selectOption(id);
+    await page.locator("#stock-out-qty").fill("7");
     expectedConflict = true;
-    await saved("Record movement", "quantity outside range");
+    await saved("Confirm Stock Out", "quantity outside range");
     expectedConflict = false;
-    await page.getByLabel("Quantity").fill("6");
-    await saved("Record movement", "0 on hand");
+    await page.locator("#stock-out-qty").fill("6");
+    await saved("Confirm Stock Out", "0 on hand");
     await visit("/");
-    await page
-      .locator(".row")
-      .filter({ hasText: title })
-      .filter({ hasText: "Out of stock" })
-      .waitFor();
+    await page.locator(".donut-legend-val").first().waitFor();
+    await visit("/products?search=" + sku);
+    await row.filter({ hasText: /out of stock/i }).waitFor();
     await visit("/transactions");
-    await page.getByLabel("Search", { exact: true }).fill(sku);
-    await page.getByRole("button", { name: "Apply filters" }).click();
+    await page.locator("#toggle-advanced-filters").click();
+    await page.locator("#date_from").waitFor();
+    await page.locator("#search-input").fill(sku);
+    await page.getByRole("button", { name: "Apply", exact: true }).click();
     await page.waitForFunction(
       () => document.querySelectorAll("tbody tr").length === 3,
     );
     await visit("/reports");
-    for (const label of ["Products CSV", "Ledger CSV"]) {
+    for (const label of ["Export Products CSV", "Export Transactions CSV"]) {
       const [download] = await Promise.all([
         page.waitForEvent("download"),
         page.getByRole("link", { name: label }).click(),
@@ -103,7 +115,7 @@ if (origin !== "http://127.0.0.1:5091" && !/^https:\/\/stockly-java-preview[a-z0
     await visit("/products");
     await productAfterReopen();
     async function productAfterReopen() {
-      await page.getByRole("link", { name: title, exact: true }).waitFor();
+      await page.locator("tbody tr").filter({ hasText: sku }).waitFor();
     }
     for (const width of [360, 390, 412, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });

@@ -1,3 +1,11 @@
+import { dashboardView } from "./views/dashboard.js";
+import { productsView } from "./views/products.js";
+import { product_formView } from "./views/product_form.js";
+import { reportsView } from "./views/reports.js";
+import { settingsView } from "./views/settings.js";
+import { stock_managementView } from "./views/stock_management.js";
+import { transactionsView } from "./views/transactions.js";
+import { initializeControls } from "./page-controls.js";
 const main = document.querySelector("main"),
   notice = document.querySelector("#notice");
 const pages = {
@@ -8,32 +16,6 @@ const pages = {
   "/reports": "Reports",
   "/settings": "Settings",
 };
-const escape = (value) =>
-  String(value ?? "").replace(
-    /[<>&"']/g,
-    (c) =>
-      ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ],
-  );
-const money = (n) =>
-  Number(n).toLocaleString("en-IN", { style: "currency", currency: "INR" });
-const number = (n) => Number(n).toLocaleString("en-IN");
-const link = (path, label) =>
-  `<a class="button" href="${escape(path)}">${escape(label)}</a>`;
-const heading = (title, actions = "") =>
-  `<div class="top"><h1>${title}</h1><div class="actions">${actions}</div></div>`;
-const section = (title, body) => `<section><h2>${title}</h2>${body}</section>`;
-const empty = (message) => `<p class="empty">${message}</p>`;
-const table = (heads, rows) =>
-  rows.length
-    ? `<div class="scroll" tabindex="0"><table><thead><tr>${heads.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
-    : empty("No matching records.");
-const field = (label, name, value = "", type = "text", attributes = "") =>
-  `<label>${label}<input type="${type}" name="${name}" value="${escape(value)}" ${attributes}></label>`;
-const select = (label, name, options, value = "") =>
-  `<label>${label}<select name="${name}">${options.map(([key, text]) => `<option value="${escape(key)}" ${String(key) === String(value) ? "selected" : ""}>${escape(text)}</option>`).join("")}</select></label>`;
-const pairs = (items) => items.map((v) => [v, v]);
 let latest = 0,
   settings,
   noticeTimer;
@@ -62,303 +44,137 @@ async function api(path, method = "GET", data) {
     );
   return body;
 }
-const metrics = (s) =>
-  `<div class="metrics">${[
-    ["Active products", number(s.products)],
-    ["Units on hand", number(s.units)],
-    ["Inventory value", money(s.value)],
-    ["Stock alerts", number(s.low + s.depleted)],
-  ]
-    .map(([k, v]) => `<div><small>${k}</small><strong>${v}</strong></div>`)
-    .join("")}</div>`;
-const alerts = (rows) =>
-  rows.length
-    ? rows
-        .map(
-          (p) =>
-            `<div class="row"><div>${escape(p.name)}<small>${p.quantity === 0 ? "Out of stock" : `${number(p.quantity)} left`} · Reorder at ${number(p.reorder_level)}</small></div><a href="/stock?product_id=${p.product_id}">Restock</a></div>`,
-        )
-        .join("")
-    : empty("All active products are above their reorder level.");
-const history = (rows) =>
-  table(
-    [
-      "Date · IST",
-      "Product",
-      "SKU",
-      "Movement",
-      "Units",
-      "Before",
-      "After",
-      "Reason",
-    ],
-    rows.map((t) => [
-      escape(t.created_at),
-      escape(t.name),
-      escape(t.sku),
-      escape(t.transaction_type.replace("_", " ")),
-      number(t.quantity),
-      number(t.stock_before),
-      number(t.stock_after),
-      escape(t.reason),
-    ]),
-  );
-function distribution(s) {
-  const parts = [
-    ["Healthy", s.products - s.low - s.depleted],
-    ["Low stock", s.low],
-    ["Out of stock", s.depleted],
-  ];
-  return (
-    '<div class="distribution">' +
-    parts
-      .map(
-        ([label, n], i) =>
-          `<div><span>${label} · ${number(n)}</span><meter aria-label="${label}" min="0" max="${s.products || 1}" value="${n}"></meter></div>`,
-      )
-      .join("") +
-    "</div>"
-  );
-}
+const config = async () => (settings ??= await api("/settings"));
+const ledger = (rows) =>
+  rows.map((t) => ({ ...t, product_name: t.name, product_sku: t.sku }));
 async function dashboard() {
   const d = await api("/dashboard"),
-    days = Object.entries(d.movement),
-    peak = Math.max(1, ...days.flatMap(([, v]) => v));
-  const chart = `<div class="legend"><span>Stock in</span><span>Stock out</span></div><div class="chart">${days.map(([date, v]) => `<div class="day"><div class="bars" aria-label="${date}: ${v[0]} in, ${v[1]} out">${v.map((n, i) => `<i title="${date}: ${n} ${i ? "out" : "in"}" class="bar ${i ? "out" : ""}" style="height:${(n / peak) * 100}%"></i>`).join("")}</div><small>${date.slice(8)}</small></div>`).join("")}</div><small>${days[0][0]} – ${days.at(-1)[0]} · IST</small>`;
-  return (
-    heading("Dashboard", link("/stock", "Record movement")) +
-    metrics(d.summary) +
-    `<div class="grid">${section("Seven-day movement", chart)}${section("Restock queue", alerts(d.alerts))}</div>` +
-    section("Stock distribution", distribution(d.summary)) +
-    section("Recent activity", history(d.recent))
+    s = d.summary;
+  const peak = Math.max(0, ...Object.values(d.movement).flat());
+  const days = Object.entries(d.movement).map(
+    ([iso, [stock_in, stock_out]]) => {
+      const date = new Date(iso + "T12:00:00Z");
+      return {
+        stock_in,
+        stock_out,
+        day_name: date.toLocaleDateString("en-GB", {
+          weekday: "short",
+          timeZone: "UTC",
+        }),
+        label: date.toLocaleDateString("en-GB", {
+          day: "2-digit",
+          month: "short",
+          timeZone: "UTC",
+        }),
+        stock_in_percentage: peak ? (100 * stock_in) / peak : 0,
+        stock_out_percentage: peak ? (100 * stock_out) / peak : 0,
+      };
+    },
   );
+  return dashboardView({
+    stats: {
+      total_products: s.products,
+      total_stock: s.units,
+      total_value: s.value,
+      low_stock_count: s.low,
+    },
+    health_stats: {
+      total_active: s.products,
+      healthy_count: s.products - s.low - s.depleted,
+      low_stock_count: s.low,
+      out_of_stock_count: s.depleted,
+    },
+    movement_stats: { has_movement: peak > 0, days },
+    low_stock_products: d.alerts,
+    recent_transactions: ledger(d.recent),
+  });
 }
 async function products(q) {
   const [rows, meta] = await Promise.all([api("/products?" + q), config()]);
-  const filters =
-    field("Search", "search", q.get("search")) +
-    select(
-      "Category",
-      "category",
-      [["", "All categories"], ...pairs(meta.categories)],
-      q.get("category"),
-    ) +
-    select(
-      "Status",
-      "status",
-      [
-        ["", "All balances"],
-        ["in_stock", "In stock"],
-        ["low_stock", "Low stock"],
-        ["out_of_stock", "Out of stock"],
-      ],
-      q.get("status"),
-    ) +
-    select(
-      "Sort",
-      "sort",
-      [
-        ["newest", "Newest"],
-        ["oldest", "Oldest"],
-        ["name", "Name"],
-        ["name_desc", "Name Z–A"],
-        ["price_low", "Lowest price"],
-        ["price_high", "Highest price"],
-        ["qty_low", "Lowest balance"],
-        ["qty_high", "Highest balance"],
-      ],
-      q.get("sort"),
-    ) +
-    select(
-      "Visibility",
-      "archived",
-      [
-        ["false", "Active"],
-        ["true", "Include archived"],
-      ],
-      q.get("archived"),
-    );
-  return (
-    heading("Products", link("/products/add", "Add product")) +
-    filterForm(filters) +
-    table(
-      ["Product", "SKU", "Category", "Price", "On hand", "Status", "Actions"],
-      rows.map((p) => [
-        `<a href="/products/edit/${p.product_id}">${escape(p.name)}</a>`,
-        escape(p.sku),
-        escape(p.category),
-        money(p.price),
-        number(p.quantity),
-        p.is_active
-          ? p.quantity === 0
-            ? "Out of stock"
-            : p.quantity <= p.reorder_level
-              ? "Low stock"
-              : "In stock"
-          : "Archived",
-        `<button class="secondary" data-product="${p.product_id}" data-op="${p.is_active ? "archive" : "restore"}">${p.is_active ? "Archive" : "Restore"}</button>`,
-      ]),
-    )
-  );
-}
-function filterForm(contents) {
-  return `<form class="filters" data-kind="filter">${contents}<button>Apply filters</button></form>`;
-}
-async function config() {
-  return (settings ??= await api("/settings"));
+  return productsView({
+    products: rows,
+    categories: meta.categories,
+    search_query: q.get("search"),
+    category_filter: q.get("category"),
+    status_filter: q.get("status"),
+    sort_by: q.get("sort") || "newest",
+    include_archived: ["true", "1"].includes(q.get("archived")),
+  });
 }
 async function productForm(id) {
-  const [p, meta] = await Promise.all([
+  const [product, meta] = await Promise.all([
     id ? api("/products/" + id) : {},
     config(),
   ]);
-  return (
-    heading(id ? "Edit product" : "Add product") +
-    `<form class="form" data-kind="product" data-id="${id || ""}" data-balance="${p.quantity ?? 0}">${field("Product name", "name", p.name, "text", 'required maxlength="200"')}${field("Product code", "sku", p.sku, "text", 'required maxlength="50"')}${select("Category", "category", pairs(meta.categories), p.category)}${field("Unit price · INR", "price", p.price, "number", 'min="0" step="any" required')}${id ? "" : field("Opening quantity", "quantity", 0, "number", 'min="0" required')}${field("Reorder level", "reorder_level", p.reorder_level ?? 0, "number", 'min="0" required')}<p class="wide" id="productPreview"></p><div class="actions"><button>Save product</button><a href="/products">Cancel</a></div></form>`
-  );
+  return product_formView({
+    product,
+    categories: meta.categories,
+    mode: id ? "edit" : "add",
+    product_id: id || "",
+    errors: [],
+  });
 }
-let balances = new Map();
 async function stock(q) {
-  const rows = await api("/products?sort=name");
-  balances = new Map(rows.map((p) => [String(p.product_id), p.quantity]));
-  return (
-    heading("Stock management") +
-    (rows.length
-      ? `<form class="form" data-kind="stock">${select(
-          "Product",
-          "productId",
-          rows.map((p) => [p.product_id, `${p.name} · ${p.sku}`]),
-          q.get("product_id"),
-        )}${select("Movement", "direction", [
-          ["in", "Stock in"],
-          ["out", "Stock out"],
-        ])}${field("Quantity", "quantity", 1, "number", 'min="1" required')}${field("Reason", "reason")}<p class="wide" id="projection"></p><div class="actions"><button>Record movement</button></div></form>`
-      : empty("Add an active product to record a movement.") +
-        link("/products/add", "Add product"))
-  );
+  return stock_managementView({
+    products: await api("/products?sort=name"),
+    mode: q.get("mode") === "out" ? "out" : "in",
+    selected_product_id: q.get("product_id"),
+  });
 }
 async function transactions(q) {
-  if (!q.has("sort")) q.set("sort", (await api("/settings")).historyOrder);
+  if (!q.has("sort"))
+    q.set(
+      "sort",
+      (await api("/settings")).historyOrder === "ASC" ? "oldest" : "newest",
+    );
   const [rows, items] = await Promise.all([
     api("/transactions?" + q),
     api("/products?archived=true&sort=name"),
   ]);
-  return (
-    heading("Transactions") +
-    filterForm(
-      field("Search", "search", q.get("search")) +
-        select(
-          "Product",
-          "product_id",
-          [["", "All products"], ...items.map((p) => [p.product_id, p.name])],
-          q.get("product_id"),
-        ) +
-        select(
-          "Movement",
-          "type",
-          [
-            ["", "All movements"],
-            ...pairs(["OPENING", "STOCK_IN", "STOCK_OUT"]),
-          ],
-          q.get("type"),
-        ) +
-        field("From", "date_from", q.get("date_from"), "date") +
-        field("Through", "date_to", q.get("date_to"), "date") +
-        select(
-          "Order",
-          "sort",
-          [
-            ["DESC", "Newest"],
-            ["ASC", "Oldest"],
-          ],
-          q.get("sort"),
-        ),
-    ) +
-    history(rows)
-  );
+  return transactionsView({
+    filters: Object.fromEntries(q),
+    transactions: ledger(rows),
+    products: items,
+  });
 }
 async function reports() {
-  const d = await api("/reports");
-  return (
-    heading(
-      "Reports",
-      link("/api/reports/export/products", "Products CSV") +
-        link("/api/reports/export/transactions", "Ledger CSV"),
-    ) +
-    metrics(d.summary) +
-    section(
-      "Inventory by category",
-      table(
-        ["Category", "Products", "Units", "Value"],
-        d.categories.map((c) => [
-          escape(c.category),
-          number(c.products),
-          number(c.units),
-          money(c.value),
-        ]),
-      ),
-    ) +
-    section("Stock alerts", alerts(d.alerts))
-  );
+  const d = await api("/reports"),
+    s = d.summary;
+  return reportsView({
+    summary: {
+      total_active_products: s.products,
+      total_units: s.units,
+      total_value: s.value,
+      low_stock_count: s.low,
+      out_of_stock_count: s.depleted,
+    },
+    category_breakdown: d.categories.map((c) => ({
+      category: c.category,
+      product_count: c.products,
+      total_quantity: c.units,
+      total_value: c.value,
+    })),
+    low_stock: d.alerts.filter((p) => p.quantity > 0),
+    out_of_stock: d.alerts.filter((p) => p.quantity === 0),
+  });
 }
 async function preferences() {
   const meta = await api("/settings");
   return (
-    heading("Settings") +
-    section(
-      "Workspace",
-      table(
-        ["Setting", "Value"],
-        [
-          ["Database", escape(meta.storage)],
-          ["Release", meta.version],
-          ["Currency", meta.currency],
-          ["Time zone", meta.timezone],
-          ["Categories", meta.categories.map(escape).join(", ")],
-        ],
-      ),
-    ) +
-    section(
-      "Transaction history",
-      `<form class="filters" data-kind="settings">${select(
-        "Default order",
-        "historyOrder",
-        [
-          ["DESC", "Newest first"],
-          ["ASC", "Oldest first"],
-        ],
-        meta.historyOrder,
-      )}<button>Save preference</button></form>`,
-    )
+    settingsView({
+      app_info: {
+        ...meta,
+        name: "Stockly",
+        database_label: meta.storage,
+        description: "Inventory and stock movement management.",
+      },
+    }) +
+    `<section class="settings-group-card"><div class="card-header"><h2 class="card-title">Transaction history</h2></div><form data-kind="settings" class="card-body filter-row"><label>Default order<select class="form-control" name="historyOrder"><option value="DESC">Newest first</option><option value="ASC" ${meta.historyOrder === "ASC" ? "selected" : ""}>Oldest first</option></select></label><button class="btn btn-primary">Save preference</button></form></section>`
   );
 }
-function projection() {
-  const editor = document.querySelector("[data-kind=product]");
-  if (editor) {
-    const data = new FormData(editor),
-      units = Number(data.get("quantity") ?? editor.dataset.balance);
-    document.querySelector("#productPreview").textContent = [
-      data.get("name") || "Product",
-      data.get("sku"),
-      money(data.get("price")),
-      units + " on hand",
-      units === 0
-        ? "Out of stock"
-        : units <= Number(data.get("reorder_level"))
-          ? "Low stock"
-          : "In stock",
-    ]
-      .filter(Boolean)
-      .join(" · ");
-  }
-  const f = document.querySelector("[data-kind=stock]");
-  if (!f) return;
-  const before = balances.get(f.productId.value);
-  document.querySelector("#projection").textContent =
-    `On hand: ${before} · Projected: ${before + (f.direction.value === "in" ? 1 : -1) * Number(f.quantity.value)}`;
-}
 function drawer(open) {
-  document.body.classList.toggle("open", open);
+  document.querySelector("#rail").classList.toggle("open", open);
+  document.querySelector("#scrim").classList.toggle("active", open);
   document.querySelector("#menu").setAttribute("aria-expanded", String(open));
   document.querySelector("#scrim").hidden = !open;
 }
@@ -370,13 +186,14 @@ async function render() {
   main.setAttribute("aria-busy", "true");
   main.textContent = "Loading…";
   document.title = (pages[path] || "Product") + " · Stockly";
-  document.querySelectorAll("nav a").forEach((a) => {
+  document.querySelectorAll(".nav-link").forEach((a) => {
     if (
       a.pathname === path ||
       (a.pathname === "/products" && path.startsWith("/products/"))
     )
       a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
+    a.parentElement.classList.toggle("active", a.hasAttribute("aria-current"));
   });
   try {
     const views = {
@@ -392,7 +209,23 @@ async function render() {
       : await productForm(path.match(/^\/products\/edit\/(\d+)$/)?.[1]);
     if (token === latest) {
       main.innerHTML = html;
-      projection();
+      initializeControls();
+      const group =
+        path.startsWith("/products") || path === "/stock"
+          ? "Inventory"
+          : path === "/transactions"
+            ? "Activity"
+            : "";
+      const title =
+        pages[path] || (path.endsWith("/add") ? "Add Product" : "Edit Product");
+      document.querySelector("#crumbs").innerHTML = [
+        '<a href="/">Stockly</a>',
+        group,
+        path.startsWith("/products/") ? '<a href="/products">Products</a>' : "",
+        title,
+      ]
+        .filter(Boolean)
+        .join(' <span class="breadcrumb-separator">/</span> ');
     }
   } catch (e) {
     if (token === latest) {
@@ -481,8 +314,8 @@ document.addEventListener("submit", async (e) => {
       go("/products");
       announce("Product saved");
     } else {
-      const result = await api("/stock/" + d.direction, "POST", {
-        productId: Number(d.productId),
+      const result = await api(f.getAttribute("action"), "POST", {
+        productId: Number(d.product_id),
         quantity: Number(d.quantity),
         reason: d.reason,
       });
@@ -495,8 +328,9 @@ document.addEventListener("submit", async (e) => {
     submit.disabled = false;
   }
 });
-document.addEventListener("input", projection);
-document.querySelector("#menu").onclick = () => drawer(true);
+
+document.querySelector("#menu").onclick = () =>
+  drawer(!document.querySelector("#rail").classList.contains("open"));
 document.querySelector("#scrim").onclick = () => drawer(false);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") drawer(false);

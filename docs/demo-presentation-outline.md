@@ -1,6 +1,6 @@
 # Five-minute viva demonstration
 
-Use an isolated workspace and a new SKU. The screenshots below were captured from the running Java preview after the browser workflow passed. The visible QA records are disposable demonstration inventory.
+Use an isolated workspace and a new SKU. The screenshots below were captured from the running Java workspace after the browser workflow passed. The visible QA records are disposable demonstration inventory.
 
 | Time | Show | Explain |
 |---|---|---|
@@ -11,7 +11,7 @@ Use an isolated workspace and a new SKU. The screenshots below were captured fro
 | 3:30–4:20 | Show StockController.issue and the browser submit listener side by side. | Identify the event that starts the request, the object that owns the rule, and the transaction that commits it. |
 | 4:20–5:00 | Open DurableInventoryTest and the mobile stock form. | Explain one forced failure, why the balance survives rollback, and why an empty chart alone cannot prove data loss. |
 
-**Dashboard at 1280 px**
+**Dashboard at 1440 px**
 
 ![Running Java dashboard with seven-day movement and current stock alerts](screenshots/dashboard.png)
 
