@@ -1,29 +1,25 @@
+# Configuration of the existing service; the database is managed separately.
 services:
   - type: web
-    name: stockly-java-preview
+    name: stocklyy
     runtime: docker
-    branch: feat/java-migration-ui-overhaul
+    repo: https://github.com/md-suleiman/Stocklyy
+    branch: main
     region: singapore
     plan: free
     healthCheckPath: /health
     envVars:
       - key: RENDER_DATABASE_URL
         fromDatabase:
-          name: stockly-preview-db
+          name: stockly-preview-db-t41e
           property: connectionString
       - key: STOCKLY_DB_USER
         fromDatabase:
-          name: stockly-preview-db
+          name: stockly-preview-db-t41e
           property: user
       - key: STOCKLY_DB_PASSWORD
         fromDatabase:
-          name: stockly-preview-db
+          name: stockly-preview-db-t41e
           property: password
       - key: SPRING_SQL_INIT_MODE
         value: always
-databases:
-  - name: stockly-preview-db
-    postgresMajorVersion: "17"
-    plan: free
-    region: singapore
-    ipAllowList: []

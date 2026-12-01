@@ -1,22 +1,11 @@
-# Byte-compiled / optimized / DLL files
-__pycache__/
-*.py[cod]
-*$py.class
-
-# Virtual environments
-venv/
-env/
-ENV/
-
-# SQLite databases
-instance/*.db
+*.db
+*.db-*
 *.sqlite3
-
-# OS / Editor artifacts
+.env
+.env.*
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
-
 target/
 qa/node_modules/

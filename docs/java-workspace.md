@@ -4,7 +4,7 @@ Use JDK 21 and Maven 3.9. Build with `mvn package`. The executable JAR serves th
 
 For a new local SQLite workspace set `STOCKLY_JDBC_URL=jdbc:sqlite:/absolute/path/to/stockly.db`, `SPRING_SQL_INIT_MODE=always` and `SPRING_SQL_INIT_SCHEMA_LOCATIONS=classpath:db/V1__sqlite.sql`. The parent directory must exist. For an existing Flask database use its absolute path. The default initialization mode is `never`. Run `java -jar target/stockly-3.0.0-SNAPSHOT.jar`. The default port is 8080.
 
-For a Render preview, select the migration branch and its render.yaml. The Blueprint creates a separate Render PostgreSQL database and references its private connection string and credentials. The Blueprint uses the additive PostgreSQL baseline. It creates missing tables and indexes, and preserves existing rows. The runtime image runs the Java JAR through start.sh. The health endpoint reads the catalog through HikariCP. Application access follows the existing shared workspace model. Use only disposable inventory in public previews.
+The Render configuration targets the existing Docker service and references its existing PostgreSQL database by name. Its private connection string and credentials are supplied by Render. The Blueprint uses the additive PostgreSQL baseline. It creates missing tables and indexes, and preserves existing rows. The runtime image runs the Java JAR through start.sh. The health endpoint reads the catalog through HikariCP. Application access follows the existing shared workspace model. Use only disposable inventory in public previews.
 
 ## Persistence investigation
 

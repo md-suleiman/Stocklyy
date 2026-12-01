@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const origin = process.env.STOCKLY_PREVIEW_ORIGIN || "http://127.0.0.1:5091";
 if (
   origin !== "http://127.0.0.1:5091" &&
+  origin !== "https://stocklyy.onrender.com" &&
   !/^https:\/\/stockly-java-preview[a-z0-9-]*\.onrender\.com$/.test(origin)
 )
   throw Error("Select a disposable Stockly preview.");

@@ -28,4 +28,4 @@ Open [the dashboard](http://localhost:8080). The same absolute database path reo
 | Implementation | [Java](src/main/java/app/stockly), [HTML, CSS and JavaScript](src/main/resources/static), [SQL schemas](src/main/resources/db) |
 | Verification | [Java integration tests](src/test/java/app/stockly), [browser workflows](qa/browser.cjs) |
 
-Spring Boot serves the HTML shell, static assets and JSON API. JdbcTemplate accesses SQLite locally or PostgreSQL on the host. The original Python files, Jinja templates and legacy static assets remain available as the Flask reference. The Java deployment builds its image from the Maven project and uses its own packaged frontend.
+Spring Boot serves the HTML shell, static assets and JSON API. JdbcTemplate accesses SQLite locally or PostgreSQL on the host. The original Flask implementation lives in the separate [Stockly repository](https://github.com/md-suleiman/Stockly). The Java deployment builds its image from the Maven project and uses its own packaged frontend.
