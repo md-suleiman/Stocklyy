@@ -88,6 +88,9 @@ if (
     await visit("/products?search=" + sku);
     await row.filter({ hasText: /out of stock/i }).waitFor();
     await visit("/transactions");
+    if (await page.locator("#date_from").isVisible()) {
+      await page.locator("#toggle-advanced-filters").click();
+    }
     await page.locator("#toggle-advanced-filters").click();
     await page.locator("#date_from").waitFor();
     await page.locator("#search-input").fill(sku);
