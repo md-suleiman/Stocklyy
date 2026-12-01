@@ -1,4 +1,6 @@
-# Stockly migration acceptance criteria
+# Flask behavior used as the migration reference
+
+This checklist records the original Flask behavior. The Java workspace additionally saves the default history order. Current class mappings and test evidence appear in the [assignment report](assignment-report.md).
 
 | Surface | Behavior to preserve |
 |---|---|

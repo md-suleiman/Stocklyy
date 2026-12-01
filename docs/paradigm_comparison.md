@@ -1,57 +1,15 @@
-# Programming Paradigm Comparison
+# A1.1 · Comparing two enterprise programming paradigms
 
-## A1.1 – Paradigm Comparison (5 marks)
+Consider a storekeeper issuing six cables. Two different decisions have to be made. What action did the storekeeper request? Under what conditions can six units leave the stockroom?
 
-### Procedural programming
-
-Procedural programming organizes a solution as a sequence of procedures that
-operate on explicit inputs and produce outputs. Its characteristics include
-top-down control flow, focused functions, local state, and direct composition
-of reusable operations.
-
-**Advantages:** it is straightforward to read, easy to test in isolation, and
-efficient for deterministic calculations. **Disadvantages:** shared data can
-become difficult to manage as an application grows, and related behaviour may
-become scattered across many functions.
-
-### Object-oriented programming
-
-Object-oriented programming organizes software around objects that combine
-state with the behaviour that operates on that state. Its principles include
-encapsulation, abstraction, composition, and polymorphism.
-
-**Advantages:** domain concepts are easier to model, responsibilities are
-localized, and composition supports maintainable growth. **Disadvantages:**
-small tasks can require more structure, and poorly designed class hierarchies
-can add unnecessary coupling.
-
-### Comparison
-
-| Concern | Procedural | Object-oriented |
+| Question | Object-oriented programming | Event-driven programming |
 |---|---|---|
-| Unit of reuse | Function or procedure | Class, object, or composed service |
-| State | Passed explicitly or held in local/module scope | Encapsulated by objects |
-| Maintainability | Strong for small, deterministic tasks | Strong for evolving domain workflows |
-| Reusability | Reusable pure utilities | Reusable domain objects and services |
-| Enterprise example | Validation, formatting, financial calculations | Product models, database gateway, inventory service |
+| What organizes the program? | Objects own responsibilities and collaborate through methods. | A listener runs when an event occurs. The sequence depends on the user's actions. |
+| Stockly evidence | StockController receives a Movement request. Its constructor receives a StockService, whose move method owns the stock rule and ledger write. | The submit listener in workspace.js reads the form and calls the API. Before submission, input events call projection to display the estimated balance. |
+| Enterprise application | A warehouse service can enforce one issuing rule for every caller. | A warehouse console can respond immediately as an operator changes a quantity or submits a receipt. |
+| Advantage | Both receipt and issue share a single transaction boundary and the same balance checks. Tests can supply an isolated database and clock. | Previewing a balance requires no database write. A later server response can display success or explain a refusal. |
+| Trade-off | Splitting every query into another class would make a short workflow harder to follow. Stockly keeps simple report queries in InsightsController. | A slow response can arrive after navigation. The render function compares a request counter before replacing page content. |
 
-Stockly uses both approaches deliberately. The pure validation, calculations,
-stock-status checks, and formatting helpers in `utils.py` are procedural
-because they are deterministic and have no need to own state. `Product`,
-`StockTransaction`, `Database`, and `InventoryService` are object-oriented
-because they encapsulate domain data, persistence, and coordinated inventory
-operations.
+**Where they meet.** A browser submit event initiates a request. Java objects decide the outcome. Even a client that bypasses the form faces the same stock checks. Spring constructs collaborating objects through constructor injection, and the DOM dispatches events to registered listeners. [Spring dependency injection](https://docs.spring.io/spring-framework/reference/core/beans/dependencies/factory-collaborators.html) · [MDN event listeners](https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/addEventListener)
 
-## A1.2 – Application Implementation (10 marks)
-
-The Flask routes coordinate HTTP events, `InventoryService` provides the
-business layer, and `Database` manages SQLite connections with foreign keys.
-Stock changes are protected by a single `BEGIN IMMEDIATE` transaction that
-updates the product and audit record together.
-
-## A1.3 – GUI Design and Implementation (5 marks)
-
-The interface uses Jinja templates, responsive CSS, inline SVG line icons, and
-event-driven JavaScript. Search, filters, segmented stock operations, live
-previews, validation feedback, and responsive navigation are implemented
-without external UI frameworks or online assets.
+**Scope of the claim.** Java uses sequential steps inside methods, and JavaScript uses ordinary functions. InsightsController.dashboard uses a date stream and a JDBC row callback; neither makes the system a functional architecture. The legacy Python utilities illustrate procedural decomposition in the earlier project. The two paradigms defended here are evidenced by [StockController](../src/main/java/app/stockly/StockController.java), [StockService](../src/main/java/app/stockly/StockService.java), and [workspace.js](../src/main/resources/static/workspace.js).

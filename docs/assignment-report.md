@@ -1,112 +1,46 @@
-# Design and Development of Stockly – A Web-Based Inventory and Resource Management System
+# Stockly · Programming Paradigm assignment
 
-## 1. Problem and objectives
+**CSD207B, RUAS** — Design and implementation of a stockroom inventory application.
 
-Small retail teams need a reliable way to maintain product records, track stock
-movements, and understand inventory health. Stockly provides a local-first
-workspace for those tasks while keeping the data model auditable and simple.
+## Problem, analysis and objectives
 
-## 2. Scope and target users
+A storekeeper needs to answer both “How many are here now?” and “Why did the quantity change?” A list of current quantities answers only the first question. Recording movements in a separate manual log risks recording an issue without adjusting the balance, especially when two people issue stock together.
 
-The application supports catalog maintenance, product archiving and restoration,
-atomic Stock In/Out operations, transaction history, reports, CSV export, and a
-dashboard. It is intended for a small warehouse, store counter, or coursework
-demonstration; it is not intended for unsecured public deployment.
+Stockly pairs a searchable catalog with a movement ledger. The objectives are to reject invalid issues, keep each accepted balance change and its explanation together, identify products that need restocking, and preserve history when an item is archived. Current quantity supports quick operational decisions; before/after ledger values let the operator explain an individual change.
 
-## 3. Technology stack and architecture
+## Assessment matrix
 
-Stockly uses Flask, Jinja2, vanilla HTML/CSS/JavaScript, Python's `sqlite3`
-module, and SQLite. Flask routes form the presentation layer, `InventoryService`
-contains business rules, `Database` owns connections and schema setup, domain
-classes represent products and transactions, and `utils.py` contains stateless
-validation/calculation helpers.
+Paths starting with a class name refer to the matching .java file in [the Java package](../src/main/java/app/stockly). Browser methods refer to [workspace.js](../src/main/resources/static/workspace.js).
 
-## 4. Database design
+| Requirement | Implementation or submission evidence | Status and smallest correction |
+|---|---|---|
+| A1.1 · compare two enterprise paradigms (5) | StockController.issue calls StockService.move through an injected object; browser submit and input listeners call api and projection. The comparison discusses characteristics, advantages, trade-offs and a warehouse example. | Satisfied. Replaced the Flask-era comparison with [OOP and event-driven programming](paradigm_comparison.md). |
+| A1.2 · solve the chosen problem (10) | CatalogService.save, CatalogRepository.list, StockService.move, InsightsController.dashboard/transactions/reports/export and WorkspaceSettings.save operate on real database tables. DurableInventoryTest verifies the resulting ledger and balances. | Satisfied. Corrected the report's description of persistence and transaction handling. |
+| A1.3 · implement a usable GUI (5) | index.html supplies the navigation shell, workspace.css supplies responsive layout, and workspace.js implements productForm, stock, projection, transactions and reports. qa/browser.cjs submits real forms and checks mobile navigation. | Satisfied. Replaced legacy template descriptions with active GUI evidence. |
+| Define problem and objectives | Stock count and audit-trail example above. | Satisfied in this report. |
+| Analyze problem and design solution | Separate products and stock_transactions linked by product ID; app_metadata stores the history-order preference. | Satisfied. [Class responsibilities and data flow](architecture.md) |
+| Select language and demonstrate paradigms | Java 21 services encapsulate rules; browser JavaScript handles user and navigation events. | Satisfied. [Source comparison](paradigm_comparison.md) |
+| Supply algorithm and source | Guarded SQL update, returned balance and ledger insert in StockService.move. | Satisfied. [Worked algorithm](flowchart.md) and source in src/main. |
+| Test and evaluate | Automated tests below exercise both databases and operate the GUI. | Satisfied for the tested workflows. Production incident attribution remains open. |
+| Deliver report and presentation/demo | This report and a timed [live demonstration outline](demo-presentation-outline.md) map actions to classes and evidence. | Materials supplied. The student delivers the viva. |
 
-`products` stores catalog identity, category, price, quantity, reorder level,
-active state, and timestamps. `stock_transactions` stores immutable movement
-records with before/after balances. Foreign keys, checks, indexes, and atomic
-transactions protect consistency. The seed registry tracks only generated
-dataset ownership and is not rendered or exported.
+## Design and implementation
 
-## 5. Programming paradigms
+Spring Boot serves HTML, CSS, vanilla JavaScript, JSON and CSV. The browser's input handler calculates a projected stock balance immediately. On submission, the Java service validates again. A positive opening balance creates an OPENING ledger row; subsequent receipts and issues use the guarded update in the stock service. Archiving hides an inactive product from the default catalog and totals while preserving its ledger. The [walkthrough](architecture.md) traces creation, issue and dashboard requests through their actual classes.
 
-### A1.1 — Procedural and object-oriented programming
+For example, when two units become six after a receipt of four, both writes belong to one transaction. An exception during the ledger insert causes the quantity update to roll back. Constructor injection supplies the database access object and clock; this permits real database testing at a controlled date. [Spring transaction annotations](https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html) · [Spring constructor injection](https://docs.spring.io/spring-framework/reference/core/beans/dependencies/factory-collaborators.html)
 
-Procedural programming is effective for focused, stateless operations such as
-validating form data, calculating inventory value, formatting Indian Rupee
-amounts, and checking stock status. These functions are easy to test with
-inputs and outputs and avoid unnecessary shared state.
+## Testing and evaluation
 
-Object-oriented programming is appropriate for entities and resources with
-identity and behavior. `Product` and `StockTransaction` encapsulate domain
-data, `Database` encapsulates SQLite connection policy, and
-`InventoryService` groups inventory operations behind a stable interface.
-This improves maintainability and makes dependency injection for isolated tests
-straightforward.
+| Test evidence | What was checked |
+|---|---|
+| CatalogFlowTest and PostgresCatalogFlowTest | HTTP product lifecycle, validation, duplicate SKU rejection, filtering, opening stock, ledger, summary, export, archive and restore. |
+| StockServiceTest | Valid receipt and issue, insufficient and zero quantities, and rollback after a forced insert failure on SQLite. |
+| DurableInventoryTest | SQLite file and isolated PostgreSQL schema. Reopen storage, reapply the baseline, cross midnight in India, query older records, race two movements, and force a duplicate ledger reason to check rollback. |
+| qa/browser.cjs | Create, edit, search, archive, restore, receive, issue, reject insufficient stock, read history, download CSV and save a preference. A fresh browser context retrieves the product. Seven screens are checked at 360, 390, 412, 768 and 1440 px. |
 
-In enterprise systems, procedural utilities are useful at boundaries and in
-batch calculations, while domain objects and services organize long-lived
-business concepts. A combination is preferable here: pure rules remain
-reusable and testable, while the service and model classes keep persistence
-and inventory workflows coherent. Procedural code can become difficult to
-maintain when it accumulates shared state; OOP can become excessive when a
-simple calculation is hidden behind unnecessary abstractions.
+The audit build on JDK 21 passed all five Java test cases with PostgreSQL enabled and packaged the executable JAR. Local and hosted Edge workflows each passed all 35 screen-width checks. A browser clock crossing India-local midnight triggered a fresh hosted dashboard request. These tests exercise a shared workspace without authentication. The two database schemas and browser runner are included so the results can be reproduced. [Run instructions](java-workspace.md)
 
-### A1.2 — Application implementation
+## Limitations and future work
 
-The Flask application factory registers a Blueprint and injects an
-`InventoryService`. Product lifecycle routes validate input before writes.
-Stock In and Stock Out use `BEGIN IMMEDIATE`, update the product and insert a
-transaction in one commit, then use Post/Redirect/Get. Reports and dashboard
-values are calculated from SQLite rather than hardcoded.
-
-### A1.3 — GUI
-
-The GUI uses a dark navigation sidebar, a light workspace, compact cards,
-responsive tables, breadcrumbs, forms, flash feedback, and a mobile drawer.
-Client event handlers update the stock inspector and product preview without
-replacing server-side validation. Add screenshots from the running application
-at desktop and mobile widths when submitting the assignment; this repository
-does not claim screenshots that were not captured.
-
-## 6. Algorithms and workflows
-
-Stock changes validate product state and a positive whole-number quantity,
-calculate the new balance, update the product, and append an audit record
-atomically. Dashboard movement totals group only `STOCK_IN` and `STOCK_OUT`
-records by the last seven India-local calendar dates; `OPENING` records are
-excluded.
-
-## 7. Testing
-
-Run:
-
-```text
-python -m unittest discover -v
-python -m unittest tests/test_inventory.py -v
-python -m compileall -q .
-```
-
-The final audited run executed 54 tests with 0 failures and 0 errors. Tests use
-isolated temporary SQLite databases for application behavior and direct database
-assertions for ledger, filters, exports, and seed safety.
-
-## 8. Limitations and future improvements
-
-The application has no authentication, hosted multi-user concurrency model, or
-external backup service. A future version could add authenticated deployment,
-role-based permissions, scheduled backups, and richer import validation.
-
-## 9. Conclusion
-
-Stockly demonstrates how procedural utilities, object-oriented domain and
-service layers, and event-driven browser/HTTP interactions can form a small but
-coherent inventory application.
-
-## 10. References
-
-- Python documentation: https://docs.python.org/3/
-- Flask documentation: https://flask.palletsprojects.com/
-- SQLite documentation: https://www.sqlite.org/docs.html
-- MDN HTML, CSS, and JavaScript documentation: https://developer.mozilla.org/
+The dashboard displays the current active catalog. Only the movement chart has a rolling seven-day window; an older ledger entry remains available in history. Tests established persistence across reopen, restart and midnight. They do not identify why the earlier Flask production session reportedly appeared empty. Diagnose a recurrence by correlating its time, route, filters, response and database identity with the deployment logs. The shared workspace has no login or per-user permissions. Access control would be necessary before using a publicly writable demonstration with real inventory.
