@@ -1,0 +1,18 @@
+package app.stockly;
+
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.boot.test.context.SpringBootTest;
+
+@EnabledIfEnvironmentVariable(
+  named = "STOCKLY_RUN_LOCAL_PG_TEST",
+  matches = "true"
+)
+@SpringBootTest(
+  properties = {
+    "spring.datasource.url=jdbc:postgresql://127.0.0.1:55439/postgres",
+    "spring.datasource.username=stockly_test",
+    "spring.datasource.password=",
+    "spring.datasource.hikari.maximum-pool-size=1",
+  }
+)
+class PostgresCatalogFlowTest extends CatalogFlowTest {}
