@@ -157,6 +157,7 @@ async function testWorkspace(origin) {
         "/",
         "/products",
         "/products/add",
+        "/products/edit/1",
         "/stock",
         "/transactions",
         "/reports",
@@ -170,6 +171,20 @@ async function testWorkspace(origin) {
           `${path} overflows at ${width}`,
         );
         if (width < 801) {
+          const menu = await page.locator("#menu").boundingBox();
+          assert.ok(menu.width >= 44 && menu.height >= 44, `${path} menu target is too small at ${width}`);
+          if (path === "/" && width >= 381) {
+            const columns = await page.locator(".kpi-grid").evaluate(
+              (grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length,
+            );
+            assert.equal(columns, 2, `Dashboard KPI cards should use two columns at ${width}`);
+          }
+          if (path === "/" && width === 390) {
+            const actionRows = await page.locator(".page-actions .btn").evaluateAll(
+              (buttons) => new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top))).size,
+            );
+            assert.equal(actionRows, 2, "Dashboard actions should use two balanced rows at 390px");
+          }
           await page.getByRole("button", { name: "Menu", exact: true }).click();
           await page.locator('nav a[href="/products"]').click();
           await page
@@ -184,7 +199,7 @@ async function testWorkspace(origin) {
     }
     assert.deepEqual(errors, []);
     console.log(
-      "Product, ledger, alerts, exports, settings, new browser context and 35 responsive page checks passed.",
+      "Product, ledger, alerts, exports, settings, new browser context and 40 responsive screen checks passed.",
     );
   } finally {
     await browser.close();
