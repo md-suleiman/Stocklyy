@@ -16,7 +16,7 @@ The Java process requires an explicit JDBC destination and rejects SQLite on Ren
 
 Run `mvn test` for SQLite. To include PostgreSQL start a disposable PostgreSQL server on loopback port 55439 with user stockly_test and database postgres. Set `STOCKLY_RUN_LOCAL_PG_TEST=true`. The tests create connection-local tables or unique test schemas. They exercise midnights, reopening storage, reapplying the baseline, concurrent movements, and a forced ledger failure.
 
-The real browser suite expects a disposable Java workspace on http://127.0.0.1:5091. From qa, install its development dependency with npm ci and run npm test. The default browser is installed Microsoft Edge. Set BROWSER_CHANNEL=chrome to use installed Chrome. Browser tests write inventory and history preferences. Use a fresh test database for each run. STOCKLY_PREVIEW_ORIGIN can select the isolated Render preview instead of loopback.
+Package the application with Java 21 first. From qa, run npm ci and npm test. The suite starts its own loopback Java server with a temporary SQLite database and removes it after the run. The default browser is Microsoft Edge. Set BROWSER_CHANNEL=chrome for Chrome.
 
 ## Audit observations
 

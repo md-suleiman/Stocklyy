@@ -1,13 +1,43 @@
 const { chromium } = require("playwright-core");
 const assert = require("node:assert/strict");
-const origin = process.env.STOCKLY_PREVIEW_ORIGIN || "http://127.0.0.1:5091";
-if (
-  origin !== "http://127.0.0.1:5091" &&
-  origin !== "https://stocklyy.onrender.com" &&
-  !/^https:\/\/stockly-java-preview[a-z0-9-]*\.onrender\.com$/.test(origin)
-)
-  throw Error("Select a disposable Stockly preview.");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const { spawn } = require("node:child_process");
+const { once } = require("node:events");
+
 (async () => {
+  if (process.env.STOCKLY_PREVIEW_ORIGIN)
+    throw Error("Browser writes require a fresh local database. Unset STOCKLY_PREVIEW_ORIGIN.");
+  const jar = path.resolve(__dirname, "../target/stockly-3.0.0-SNAPSHOT.jar");
+  await fs.access(jar);
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "stockly-browser-"));
+  const java = process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, "bin/java") : "java";
+  const server = spawn(java, ["-jar", jar, "--server.address=127.0.0.1", "--server.port=0",
+    "--spring.datasource.url=jdbc:sqlite:" + path.join(dir, "test.db"),
+    "--spring.sql.init.mode=always", "--spring.sql.init.schema-locations=classpath:db/V1__sqlite.sql"],
+    { cwd: dir, windowsHide: true });
+  const closed = once(server, "close");
+  try {
+    const port = await new Promise((resolve, reject) => {
+      let output = "";
+      const timer = setTimeout(() => reject(Error("Test server startup timed out")), 60000);
+      server.stdout.on("data", chunk => {
+        output = (output + chunk).slice(-8192);
+        const match = /Tomcat started on port (\d+)/.exec(output);
+        if (match) { clearTimeout(timer); resolve(match[1]); }
+      });
+      server.stderr.pipe(process.stderr);
+      closed.then(() => { clearTimeout(timer); reject(Error("Test server stopped: " + output)); }, reject);
+    });
+    await testWorkspace("http://127.0.0.1:" + port);
+  } finally {
+    server.kill();
+    try { await closed; } finally { await fs.rm(dir, { recursive: true, force: true }); }
+  }
+})().catch(e => { console.error(e); process.exitCode = 1; });
+
+async function testWorkspace(origin) {
   const browser = await chromium.launch({
     channel: process.env.BROWSER_CHANNEL || "msedge",
   });
@@ -159,7 +189,4 @@ if (
   } finally {
     await browser.close();
   }
-})().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+}
