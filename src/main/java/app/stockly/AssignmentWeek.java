@@ -1,6 +1,8 @@
 package app.stockly;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -12,6 +14,26 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 @ConditionalOnProperty(name = "RENDER_SERVICE_ID", havingValue = "srv-dc6oi4tg1s2s73d91l5g")
 class AssignmentWeek implements ApplicationRunner {
+  private static final LocalDate MOVEMENT_START = LocalDate.of(2026, 11, 26);
+  private static final String[] RECEIPT_REASONS = {
+    "Supplier delivery of A4 notebooks",
+    "Scheduled notebook stock replenishment",
+    "Purchase order receipt for A4 notebooks",
+    "Weekly stationery replenishment",
+    "Supplier shipment received",
+    "Notebook inventory replenishment",
+    "Regular supplier delivery",
+  };
+  private static final String[] ISSUE_REASONS = {
+    "Notebooks issued for office operations",
+    "Internal stationery request fulfilled",
+    "Notebook stock issued to department",
+    "Routine operational stationery issue",
+    "Notebooks allocated for daily use",
+    "Internal-use inventory issue",
+    "Stationery issued to operations",
+  };
+
   private final JdbcTemplate db;
   private final StockService stock;
 
@@ -25,6 +47,7 @@ class AssignmentWeek implements ApplicationRunner {
   public void run(ApplicationArguments args) {
     if (!"stockly_preview_db_t41e".equals(db.queryForObject("SELECT current_database()", String.class)))
       throw new IllegalStateException("Unexpected assignment database");
+    updateLegacyDescriptions(db);
     int claimed = db.update("""
       INSERT INTO app_metadata(key,value) VALUES ('sample_week_2026_11_26','1')
       ON CONFLICT(key) DO NOTHING
@@ -47,10 +70,41 @@ class AssignmentWeek implements ApplicationRunner {
     int[] issued = {3, 7, 4, 6, 4, 5, 6};
     int balance = 24;
     for (int day = 0; day < received.length; day++) {
-      LocalDate date = LocalDate.of(2026, 11, 26).plusDays(day);
-      stock.moveAt(id, received[day], true, "Assignment sample: stationery delivery", date + " 09:00:00");
-      balance = stock.moveAt(id, issued[day], false, "Assignment sample: notebook issue", date + " 12:00:00");
+      LocalDate date = MOVEMENT_START.plusDays(day);
+      stock.moveAt(id, received[day], true, RECEIPT_REASONS[day], date + " 09:00:00");
+      balance = stock.moveAt(id, issued[day], false, ISSUE_REASONS[day], date + " 12:00:00");
     }
     if (balance != 24) throw new IllegalStateException("Sample movements must balance");
+  }
+
+  static int updateLegacyDescriptions(JdbcTemplate db) {
+    List<Map<String, Object>> rows = db.queryForList("""
+      SELECT t.transaction_id, t.transaction_type, t.reason, t.created_at
+      FROM stock_transactions t JOIN products p ON p.product_id=t.product_id
+      WHERE p.sku='STA-NOT-008'
+        AND t.created_at>=? AND t.created_at<?
+        AND ((t.transaction_type='STOCK_IN' AND t.reason='Assignment sample: stationery delivery')
+          OR (t.transaction_type='STOCK_OUT' AND t.reason='Assignment sample: notebook issue'))
+      ORDER BY t.created_at, t.transaction_id
+      """, MOVEMENT_START.toString(), MOVEMENT_START.plusDays(7).toString());
+    for (Map<String, Object> row : rows) {
+      LocalDate date = LocalDate.parse(row.get("created_at").toString().substring(0, 10));
+      int day = Math.toIntExact(date.toEpochDay() - MOVEMENT_START.toEpochDay());
+      String type = row.get("transaction_type").toString();
+      String oldReason = row.get("reason").toString();
+      String reason = switch (type) {
+        case "STOCK_IN" -> RECEIPT_REASONS[day];
+        case "STOCK_OUT" -> ISSUE_REASONS[day];
+        default -> throw new IllegalStateException("Unexpected legacy transaction type: " + type);
+      };
+      int updated = db.update(
+        "UPDATE stock_transactions SET reason=? WHERE transaction_id=? AND reason=?",
+        reason,
+        row.get("transaction_id"),
+        oldReason
+      );
+      if (updated != 1) throw new IllegalStateException("Legacy transaction description changed during update");
+    }
+    return rows.size();
   }
 }

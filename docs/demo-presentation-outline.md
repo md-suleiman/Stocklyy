@@ -1,6 +1,6 @@
 # Five-minute viva demonstration
 
-Use an isolated workspace and a new SKU. The screenshots below were captured from the running Java workspace after the browser workflow passed. The visible QA records are disposable demonstration inventory.
+Use an isolated workspace and a new SKU. The screenshots below were captured from the running Java workspace after the browser workflow passed. Existing inventory movements use operational descriptions and remain in the audit history.
 
 | Time | Show | Explain |
 |---|---|---|
