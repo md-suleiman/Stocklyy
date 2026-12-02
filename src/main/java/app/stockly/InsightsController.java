@@ -100,7 +100,9 @@ public class InsightsController {
     @RequestParam(required = false) LocalDate date_from,
     @RequestParam(required = false) LocalDate date_to,
     @RequestParam(defaultValue = "") String search,
-    @RequestParam(defaultValue = "DESC") String sort
+    @RequestParam(defaultValue = "DESC") String sort,
+    @RequestParam(defaultValue = "1") int page,
+    @RequestParam(required = false) Integer page_size
   ) {
     if (
       date_from != null && date_to != null && date_from.isAfter(date_to)
@@ -138,14 +140,16 @@ public class InsightsController {
       sort.equalsIgnoreCase("ASC") || sort.equalsIgnoreCase("oldest")
         ? " ASC"
         : " DESC";
-    return db.queryForList(
-      sql +
-        " ORDER BY replace(t.created_at,'T',' ')" +
-        order +
-        ",t.transaction_id" +
-        order,
-      args.toArray()
-    );
+    sql.append(" ORDER BY replace(t.created_at,'T',' ')").append(order)
+      .append(",t.transaction_id").append(order);
+    if (page < 1 || (page_size != null && page_size < 1) || (page > 1 && page_size == null))
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a positive page and page size");
+    if (page_size != null) {
+      sql.append(" LIMIT ? OFFSET ?");
+      args.add(page_size);
+      args.add((long) (page - 1) * page_size);
+    }
+    return db.queryForList(sql.toString(), args.toArray());
   }
 
   @GetMapping("/reports/export/{kind}")

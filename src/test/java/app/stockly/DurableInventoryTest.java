@@ -91,7 +91,7 @@ class DurableInventoryTest {
       assertArrayEquals(new long[] { 2, 0 }, (long[]) chart.get("2026-11-29"));
       assertArrayEquals(new long[] { 0, 1 }, (long[]) chart.get("2026-11-30"));
       var later = new InsightsController(db, clock("2027-01-01T00:00:00Z"));
-      assertEquals(3, later.transactions(id, "", null, null, "", "ASC").size());
+      assertEquals(3, later.transactions(id, "", null, null, "", "ASC", 1, null).size());
       assertEquals(
         2,
         later
@@ -101,7 +101,7 @@ class DurableInventoryTest {
             java.time.LocalDate.parse("2026-11-29"),
             java.time.LocalDate.parse("2026-11-29"),
             "",
-            "ASC"
+            "ASC", 1, null
           )
           .size()
       );
@@ -133,7 +133,7 @@ class DurableInventoryTest {
         db.queryForObject("SELECT quantity FROM products", Integer.class)
       );
       int balance = 0;
-      for (var entry : later.transactions(id, "", null, null, "", "ASC")) {
+      for (var entry : later.transactions(id, "", null, null, "", "ASC", 1, null)) {
         assertEquals(balance, ((Number) entry.get("stock_before")).intValue());
         balance = ((Number) entry.get("stock_after")).intValue();
       }

@@ -22,12 +22,16 @@ public class StockService {
 
   @Transactional
   public int move(long id, int units, boolean receipt, String reason) {
+    return moveAt(id, units, receipt, reason, WorkspaceTime.timestamp(clock));
+  }
+
+  // Historical imports run inside their caller's transaction.
+  int moveAt(long id, int units, boolean receipt, String reason, String now) {
     if (units <= 0) throw new ResponseStatusException(
       HttpStatus.BAD_REQUEST,
       "Quantity must be positive"
     );
     int delta = receipt ? units : -units;
-    String now = WorkspaceTime.timestamp(clock);
     // The guarded update locks the row and checks available stock atomically.
     var balances = db.queryForList(
       """
