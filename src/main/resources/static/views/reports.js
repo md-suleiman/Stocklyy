@@ -1,10 +1,12 @@
 import { escape, money } from "./format.js";
+// Present aggregate inventory data, category valuation and replenishment lists.
 export function reportsView({
   category_breakdown,
   low_stock,
   out_of_stock,
   summary,
 }) {
+  // Build report sections progressively so empty lists can show helpful messages.
   let html = "";
   html += `
 
@@ -69,6 +71,7 @@ export function reportsView({
         </div>
         <div class="card-body no-padding">
             `;
+  // Category rows show count, unit share and total value when data is available.
   if (category_breakdown.length) {
     html += `
                 <div class="table-responsive">
@@ -95,6 +98,7 @@ export function reportsView({
                                     <td style="text-align: center;" class="cell-muted">${escape(cat.product_count)}</td>
                                     <td>
                                         `;
+      // Avoid division by zero when the entire active inventory has no units.
       const vol_pct =
         summary.total_units > 0
           ? Number(
@@ -145,6 +149,7 @@ export function reportsView({
                 <span class="card-subtitle">Zero on-hand units requiring immediate replenishment</span>
             </div>
             `;
+  // Show a critical count only when at least one product is fully depleted.
   if (out_of_stock.length) {
     html += `
                 <span class="badge badge-danger">
@@ -171,6 +176,7 @@ export function reportsView({
                         </thead>
                         <tbody>
                             `;
+    // Link each depleted product directly to its stock-receipt form.
     for (const p of out_of_stock) {
       html += `
                                 <tr>
@@ -225,6 +231,7 @@ export function reportsView({
             <span class="card-subtitle">Products operating at or below designated threshold minimums</span>
         </div>
         `;
+  // Keep low-stock items separate from the zero-stock list above.
   if (low_stock.length) {
     html += `
             <span class="badge badge-warning">

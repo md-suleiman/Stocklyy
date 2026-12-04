@@ -1,4 +1,5 @@
 import { escape } from "./format.js";
+// Render the stock-in and stock-out forms plus the interactive product inspector.
 export function stock_managementView({
   error_message,
   mode,
@@ -6,6 +7,7 @@ export function stock_managementView({
   selected_product_id,
   success_message,
 }) {
+  // Append status feedback and the movement form to one page fragment.
   let html = "";
   html += `
 
@@ -27,6 +29,7 @@ export function stock_managementView({
 
 
 `;
+  // Display the result of the previous operation when the router provides one.
   if (success_message) {
     html += `
     <div class="alert alert-success">
@@ -41,6 +44,7 @@ export function stock_managementView({
     </div>
 `;
   }
+  // Show server-side validation or operation failures without hiding the form.
   if (error_message) {
     html += `
     <div class="alert alert-danger">
@@ -72,6 +76,7 @@ export function stock_managementView({
 
             <div class="segmented-control-bar">
                 <button type="button" id="tab-stock-in" class="segmented-tab `;
+  // Reflect the requested operation in the initial active tab and panel.
   if (mode === "in") {
     html += `active-in`;
   }
@@ -107,6 +112,7 @@ export function stock_managementView({
                         <select id="stock-in-select" name="product_id" class="form-control stock-product-select" required>
                             <option value="">Choose a product from catalog...</option>
                             `;
+  // Store product fields on each option so the inspector can update without another request.
   for (const p of products) {
     html += `
                                 <option value="${escape(p.product_id)}" `;
@@ -157,6 +163,7 @@ export function stock_managementView({
                         <select id="stock-out-select" name="product_id" class="form-control stock-product-select" required>
                             <option value="">Choose a product from catalog...</option>
                             `;
+  // Keep the issue form's product choices and preview data consistent with receipt mode.
   for (const p of products) {
     html += `
                                 <option value="${escape(p.product_id)}" `;

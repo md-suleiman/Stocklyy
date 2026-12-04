@@ -1,5 +1,7 @@
 import { escape, dateLabel, movementLabel } from "./format.js";
+// Render transaction filters and an audit table with before/after stock balances.
 export function transactionsView({ filters, products, transactions }) {
+  // Assemble the page from current URL filters and the matching ledger rows.
   let html = "";
   html += `
 
@@ -43,6 +45,7 @@ export function transactionsView({ filters, products, transactions }) {
                 <select id="filter-product" name="product_id" class="form-control">
                     <option value="">All Products</option>
                     `;
+  // Retain the selected product filter while generating product choices.
   for (const p of products) {
     html += `
                         <option value="${escape(p.product_id)}" `;
@@ -85,6 +88,7 @@ export function transactionsView({ filters, products, transactions }) {
 
             <div style="display: flex; align-items: center; gap: 8px;">
                 <button type="button" id="toggle-advanced-filters" class="btn btn-secondary `;
+  // Mark the advanced-filter toggle when a date or non-default sort is active.
   if (
     filters.date_from ||
     filters.date_to ||
@@ -102,6 +106,7 @@ export function transactionsView({ filters, products, transactions }) {
                     <span>Apply</span>
                 </button>
                 `;
+  // Offer a clear link only when at least one supported filter is active.
   if (
     filters.search ||
     filters.product_id ||
@@ -154,6 +159,7 @@ export function transactionsView({ filters, products, transactions }) {
 
 
 `;
+  // Render the audit table for results, otherwise show a prompt to reset filters.
   if (transactions.length) {
     html += `
     <div class="card">
@@ -193,6 +199,7 @@ export function transactionsView({ filters, products, transactions }) {
                     </thead>
                     <tbody>
                         `;
+    // Each row shows the event, quantity direction and the balance transition.
     for (const t of transactions) {
       html += `
                             <tr>
@@ -210,6 +217,7 @@ export function transactionsView({ filters, products, transactions }) {
                                 </td>
                                 <td>
                                     `;
+      // Use distinct status styles for receipts, issues and opening balances.
       if (t.transaction_type === "STOCK_IN") {
         html += `
                                         <span class="badge badge-success">
@@ -240,6 +248,7 @@ export function transactionsView({ filters, products, transactions }) {
                                 </td>
                                 <td style="text-align: right; font-weight: 600; font-variant-numeric: tabular-nums;">
                                     `;
+      // Display issue quantities as negative and all additions as positive.
       if (t.transaction_type === "STOCK_OUT") {
         html += `
                                         <span style="color: var(--danger);">-${escape(t.quantity)}</span>

@@ -19,16 +19,20 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
 
+// Integration tests for persistence, ordering, reporting and concurrent stock movements.
 class DurableInventoryTest {
 
+  // Keep the SQLite database files isolated and automatically cleaned after each test.
   @TempDir
   Path dir;
 
+  // SQLite data should remain available after a second connection is opened.
   @Test
   void sqliteAcrossRestarts() throws Exception {
     exercise("jdbc:sqlite:" + dir.resolve("workspace.db"), false);
   }
 
+  // This optional test runs only when a local PostgreSQL test database is explicitly enabled.
   @Test
   @EnabledIfEnvironmentVariable(
     named = "STOCKLY_RUN_LOCAL_PG_TEST",
@@ -38,7 +42,9 @@ class DurableInventoryTest {
     exercise("jdbc:postgresql://127.0.0.1:55439/postgres", true);
   }
 
+  // Shared scenario verifies the same inventory rules against either database engine.
   private void exercise(String url, boolean postgres) throws Exception {
+    // Give each PostgreSQL test its own schema to avoid sharing test tables.
     String schema = "test_" + UUID.randomUUID().toString().replace("-", "");
     DriverManagerDataSource admin = new DriverManagerDataSource(
       url,
@@ -48,6 +54,7 @@ class DurableInventoryTest {
     if (postgres) new JdbcTemplate(admin).execute("CREATE SCHEMA " + schema);
     String isolated = postgres ? url + "?currentSchema=" + schema : url;
     try {
+      // Apply the schema and create initial product and movement records.
       var first = connection(isolated, postgres);
       String baseline = Files.readString(
         Path.of(
@@ -74,6 +81,7 @@ class DurableInventoryTest {
         )
       );
 
+      // Reopen the database as if the app restarted, then check saved data and reports.
       var reopened = connection(isolated, postgres);
       applyBaseline(reopened, baseline);
       var db = new JdbcTemplate(reopened);
@@ -112,6 +120,7 @@ class DurableInventoryTest {
         ).doubleValue()
       );
 
+      // Start a receipt and issue together to exercise the guarded atomic stock update.
       try (var workers = Executors.newFixedThreadPool(2)) {
         var start = new CountDownLatch(1);
         Callable<Integer> receive = () -> {
@@ -132,6 +141,7 @@ class DurableInventoryTest {
         7,
         db.queryForObject("SELECT quantity FROM products", Integer.class)
       );
+      // Each ledger row must continue from the balance left by the previous row.
       int balance = 0;
       for (var entry : later.transactions(id, "", null, null, "", "ASC", 1, null)) {
         assertEquals(balance, ((Number) entry.get("stock_before")).intValue());

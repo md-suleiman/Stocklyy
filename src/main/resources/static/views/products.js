@@ -1,4 +1,5 @@
 import { escape, money } from "./format.js";
+// Render the catalog table and its search, category, stock and sort controls.
 export function productsView({
   categories,
   category_filter,
@@ -8,6 +9,7 @@ export function productsView({
   sort_by,
   status_filter,
 }) {
+  // The view is assembled as HTML because this app renders pages without a UI framework.
   let html = "";
   html += `
 
@@ -50,6 +52,7 @@ export function productsView({
             <select id="filter-category" name="category" class="form-control">
                 <option value="">All Categories</option>
                 `;
+  // Preserve the selected category while rebuilding the filter form.
   for (const cat of categories) {
     html += `
                     <option value="${escape(cat)}" `;
@@ -163,6 +166,7 @@ export function productsView({
 
 
 `;
+  // Show the data table only when the current filters have matching products.
   if (products.length) {
     html += `
     <div class="card">
@@ -188,6 +192,7 @@ export function productsView({
                     </thead>
                     <tbody>
                         `;
+    // Render each product with its category icon, stock meter, status and actions.
     for (const p of products) {
       html += `
                             <tr>
@@ -195,6 +200,7 @@ export function productsView({
                                     <div class="product-cell-group">
                                         <div class="product-thumb-icon">
                                             `;
+      // Select a simple inline icon based on category, with a generic fallback.
       if (p.category === "Electronics") {
         html += `
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"></rect><rect x="9" y="9" width="6" height="6"></rect></svg>
@@ -234,6 +240,7 @@ export function productsView({
                                     <div class="stock-meter-wrap">
                                         <span style="font-weight: 600; min-width: 32px;">${escape(p.quantity)}</span>
                                         `;
+      // Normalize each meter while keeping a visible scale for low inventory values.
       const max_bar = Math.max(...[p.reorder_level * 2, p.quantity, 10]);
       const bar_pct = Math.min(
         ...[Math.trunc(Math.round((p.quantity / max_bar) * 100)), 100],
@@ -247,6 +254,7 @@ export function productsView({
                                 <td class="cell-muted">${escape(p.reorder_level)} units</td>
                                 <td>
                                     `;
+      // Archived status takes precedence; active items use their quantity threshold.
       if (!p.is_active) {
         html += `
                                         <span class="badge badge-secondary">
@@ -280,6 +288,7 @@ export function productsView({
                                 </td>
                                 <td style="text-align: right;">
                                     `;
+      // Active products can be edited or archived; archived ones can be restored.
       if (p.is_active) {
         html += `
                                         <div class="cell-actions" style="justify-content: flex-end;">

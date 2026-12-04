@@ -10,12 +10,16 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
+// Unit test for the one-time legacy transaction-description migration.
 class AssignmentWeekTest {
+  // JUnit creates a separate temporary directory so the test database is isolated.
   @TempDir
   Path directory;
 
+  // Verify that only intended note text changes and that a second migration is harmless.
   @Test
   void replacesOnlyLegacyDescriptionsWithoutChangingLedgerData() {
+    // Use a file-backed SQLite database to exercise real JDBC queries and updates.
     var dataSource = new DriverManagerDataSource(
       "jdbc:sqlite:" + directory.resolve("transactions.db"),
       "",
@@ -32,6 +36,7 @@ class AssignmentWeekTest {
       """);
     db.update("INSERT INTO products VALUES (4, 'STA-NOT-008')");
 
+    // Set up a representative week of receipts and issues with a known running balance.
     int[] received = {6, 4, 8, 3, 5, 7, 2};
     int[] issued = {3, 7, 4, 6, 4, 5, 6};
     int balance = 24;
@@ -62,8 +67,10 @@ class AssignmentWeekTest {
     db.update(
       "INSERT INTO stock_transactions VALUES (15, 4, 'STOCK_IN', 1, 24, 25, 'Routine stock adjustment', '2026-12-03 09:00:00')"
     );
+    // Capture all non-description ledger fields to prove the migration preserves them.
     List<Map<String, Object>> ledgerBefore = ledgerWithoutReasons(db);
 
+    // First call updates all 14 legacy notes; the repeat finds no matching old notes.
     assertEquals(14, AssignmentWeek.updateLegacyDescriptions(db));
     assertEquals(0, AssignmentWeek.updateLegacyDescriptions(db));
 
@@ -77,6 +84,7 @@ class AssignmentWeekTest {
       """);
     assertEquals(14, migrated.size());
     assertEquals(14L, migrated.stream().map(row -> row.get("reason")).distinct().count());
+    // Each updated reason should sound like a real movement, not test or demo data.
     for (Map<String, Object> row : migrated) {
       String reason = row.get("reason").toString().toLowerCase();
       assertFalse(reason.matches(".*(assignment|sample|demo|test|qa|development|seed).*"));
@@ -92,6 +100,7 @@ class AssignmentWeekTest {
     );
   }
 
+  // Read ledger columns except reason so equality checks focus on preserved transaction data.
   private static List<Map<String, Object>> ledgerWithoutReasons(JdbcTemplate db) {
     return db.queryForList("""
       SELECT transaction_id, product_id, transaction_type, quantity,

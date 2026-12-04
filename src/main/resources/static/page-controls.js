@@ -1,6 +1,8 @@
+// Attach interactions after a view is inserted into the page.
 export function initializeControls() {
   const filters = document.querySelector('form[data-kind="filter"]');
   if (filters) {
+    // Select controls submit immediately; search waits briefly so typing is not chatty.
     let timer;
     filters.addEventListener("submit", () => clearTimeout(timer));
     filters.addEventListener("change", (event) => {
@@ -15,11 +17,13 @@ export function initializeControls() {
     });
   }
 
+  // Find both tabs and panels; these controls exist only on the stock page.
   const tabIn = document.getElementById("tab-stock-in");
   const tabOut = document.getElementById("tab-stock-out");
   const panelIn = document.getElementById("panel-stock-in");
   const panelOut = document.getElementById("panel-stock-out");
 
+  // Register tab listeners only when the complete stock form is present.
   if (tabIn && tabOut && panelIn && panelOut) {
     tabIn.addEventListener("click", () => {
       tabIn.classList.add("active-in");
@@ -41,9 +45,11 @@ export function initializeControls() {
   // ====================================================================
   // 6. Interactive Stock Inspector & Projected Balance Calculator
   // ====================================================================
+  // Update the product preview using the active receipt or issue form.
   function updateStockInspector(currentMode) {
     const activePanel =
       document.querySelector(".stock-form-panel.active") || panelIn;
+    // This guard also makes the helper safe on pages without stock panels.
     if (!activePanel) return;
 
     const select = activePanel.querySelector(".stock-product-select");
@@ -58,6 +64,7 @@ export function initializeControls() {
     const statusEl = document.getElementById("inspector-status-badge");
     const meterFill = document.getElementById("inspector-meter-fill");
 
+    // Read product details from the selected option and validate the typed amount.
     if (selectedOpt && selectedOpt.value) {
       const productName =
         selectedOpt.dataset.name || selectedOpt.text.split("(")[0].trim();
@@ -75,6 +82,7 @@ export function initializeControls() {
       if (reorderEl) reorderEl.textContent = `${reorderLvl} units`;
 
       // Calculate Projected Balance
+      // Calculate the expected balance and identify an issue larger than current stock.
       const isStockIn = activePanel.id === "panel-stock-in";
       const insufficient = !isStockIn && moveQty > currentQty;
       const projected = currentQty - moveQty;
@@ -94,6 +102,7 @@ export function initializeControls() {
       }
 
       // Update Status Badge
+      // Use the same zero/low/healthy rules shown by backend reports.
       if (statusEl) {
         if (currentQty === 0) {
           statusEl.className = "badge badge-danger";
@@ -108,6 +117,7 @@ export function initializeControls() {
       }
 
       // Update Mini Meter
+      // Scale the indicator against a reasonable maximum so small inventories remain visible.
       if (meterFill) {
         const maxMeter = Math.max(reorderLvl * 2, currentQty, 20);
         const pct = Math.min(100, Math.round((currentQty / maxMeter) * 100));
@@ -120,6 +130,7 @@ export function initializeControls() {
               : "var(--success)";
       }
     } else {
+      // Clear old values when no product is selected.
       if (nameEl) nameEl.textContent = "No product selected";
       if (skuEl) skuEl.textContent = "Select a product from the dropdown";
       if (stockEl) stockEl.textContent = "—";
@@ -136,6 +147,7 @@ export function initializeControls() {
     }
   }
 
+  // Refresh the inspector whenever the selected item or movement amount changes.
   const stockSelects = document.querySelectorAll(".stock-product-select");
   stockSelects.forEach((sel) => {
     sel.addEventListener("change", () => updateStockInspector());
@@ -149,6 +161,7 @@ export function initializeControls() {
   });
 
   // Run initial inspector state
+  // Populate the inspector immediately using the initial form state.
   updateStockInspector();
 
   // ====================================================================
@@ -169,6 +182,7 @@ export function initializeControls() {
   const previewStatus = document.getElementById("preview-status");
   const previewReorder = document.getElementById("preview-reorder");
 
+  // Mirror product form values in the preview card without writing to the server.
   function updateProductLivePreview() {
     if (!previewName) return;
 
@@ -188,6 +202,7 @@ export function initializeControls() {
     const existingQty = Number(previewStock && previewStock.dataset.quantity);
     const qtyText = formQtyInput ? formQtyInput.value.trim() : "";
     const reorderText = formReorderInput ? formReorderInput.value.trim() : "";
+    // Quantity is editable only during creation; edits retain their existing quantity.
     const editMode = !formQtyInput;
     const existingQtyValid = Number.isInteger(existingQty) && existingQty >= 0;
     const qtyValid = editMode ? existingQtyValid : /^\d+$/.test(qtyText);
@@ -209,6 +224,7 @@ export function initializeControls() {
         ? `${reorderVal} units`
         : "Invalid level";
 
+    // Show invalid input before applying the standard inventory health categories.
     if (previewStatus) {
       if (!qtyValid || !reorderValid) {
         previewStatus.className = "badge badge-danger";
@@ -239,11 +255,13 @@ export function initializeControls() {
   if (formReorderInput)
     formReorderInput.addEventListener("input", updateProductLivePreview);
 
+  // Initialize the preview for both a blank add form and a populated edit form.
   updateProductLivePreview();
 
   // ====================================================================
   // 8. Collapsible Filter Toggle for Transactions
   // ====================================================================
+  // Show or hide optional date and sort controls on the transaction page.
   const filterToggleBtn = document.getElementById("toggle-advanced-filters");
   const advancedFiltersRow = document.getElementById("advanced-filters-row");
   if (filterToggleBtn && advancedFiltersRow) {

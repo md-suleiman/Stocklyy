@@ -15,4 +15,5 @@ import org.springframework.boot.test.context.SpringBootTest;
     "spring.datasource.hikari.maximum-pool-size=1",
   }
 )
+// Reuse the catalog lifecycle scenarios against PostgreSQL when opt-in test settings are present.
 class PostgresCatalogFlowTest extends CatalogFlowTest {}

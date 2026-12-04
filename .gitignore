@@ -1,3 +1,4 @@
+# Local databases, credentials, operating-system files and IDE settings are not project source.
 *.db
 *.db-*
 *.sqlite3

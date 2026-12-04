@@ -17,16 +17,21 @@ import org.springframework.test.web.servlet.MockMvc;
   }
 )
 @AutoConfigureMockMvc
+// End-to-end Spring test for the product API and related dashboard/report routes.
 class CatalogFlowTest {
 
+  // Direct database setup creates a small isolated schema for this test.
   @Autowired
   JdbcTemplate db;
 
+  // MockMvc sends HTTP requests through Spring without starting a real web server.
   @Autowired
   MockMvc http;
 
+  // Exercise product creation, validation, stock, archive/restore and dependent views.
   @Test
   void catalogLifecycleAcrossDashboardHistoryAndReports() throws Exception {
+    // Choose the identity syntax supported by the configured test database.
     String idColumn = db
       .getDataSource()
       .unwrap(com.zaxxer.hikari.HikariDataSource.class)
@@ -47,14 +52,17 @@ class CatalogFlowTest {
     db.execute(
       "CREATE TEMP TABLE app_metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL)"
     );
+    // Reuse a JSON request payload to keep the catalog requests consistent.
     String product = """
     {"name":"=Cable","sku":"C-1","category":"Electronics","price":4.5,"quantity":3,"reorder_level":2}
     """;
+    // Create a valid product, then verify duplicate SKU and invalid category errors.
     http
       .perform(
         post("/api/products").contentType("application/json").content(product)
       )
       .andExpect(status().isCreated());
+    // Editing price does not overwrite existing stock quantity.
     http
       .perform(
         post("/api/products")
@@ -62,6 +70,7 @@ class CatalogFlowTest {
           .content(product.replace("C-1", "c-1"))
       )
       .andExpect(status().isConflict());
+    // A stock issue updates quantity and makes the product appear in low-stock views.
     http
       .perform(
         post("/api/products")
@@ -102,6 +111,7 @@ class CatalogFlowTest {
       .perform(get("/api/reports"))
       .andExpect(jsonPath("$.summary.value").value(5.5))
       .andExpect(jsonPath("$.alerts[0].sku").value("C-1"));
+    // CSV export prefixes formula-like text so spreadsheet software treats it as data.
     http
       .perform(get("/api/reports/export/products"))
       .andExpect(

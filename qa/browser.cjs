@@ -7,18 +7,22 @@ const { spawn } = require("node:child_process");
 const { once } = require("node:events");
 
 (async () => {
+  // Refuse to run write-oriented browser tests against a shared preview database.
   if (process.env.STOCKLY_PREVIEW_ORIGIN)
     throw Error("Browser writes require a fresh local database. Unset STOCKLY_PREVIEW_ORIGIN.");
+  // Start the already-built application with a fresh temporary SQLite database.
   const jar = path.resolve(__dirname, "../target/stockly-3.0.0-SNAPSHOT.jar");
   await fs.access(jar);
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "stockly-browser-"));
   const java = process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, "bin/java") : "java";
+  // Bind only to localhost and ask the operating system to choose an available port.
   const server = spawn(java, ["-jar", jar, "--server.address=127.0.0.1", "--server.port=0",
     "--spring.datasource.url=jdbc:sqlite:" + path.join(dir, "test.db"),
     "--spring.sql.init.mode=always", "--spring.sql.init.schema-locations=classpath:db/V1__sqlite.sql"],
     { cwd: dir, windowsHide: true });
   const closed = once(server, "close");
   try {
+    // Read the startup log to discover the random port, with a bounded wait.
     const port = await new Promise((resolve, reject) => {
       let output = "";
       const timer = setTimeout(() => reject(Error("Test server startup timed out")), 60000);
@@ -32,20 +36,24 @@ const { once } = require("node:events");
     });
     await testWorkspace("http://127.0.0.1:" + port);
   } finally {
+    // Always stop the child server and remove the temporary database directory.
     server.kill();
     try { await closed; } finally { await fs.rm(dir, { recursive: true, force: true }); }
   }
 })().catch(e => { console.error(e); process.exitCode = 1; });
 
 async function testWorkspace(origin) {
+  // Use a real browser to verify frontend behavior against the local Spring server.
   const browser = await chromium.launch({
     channel: process.env.BROWSER_CHANNEL || "msedge",
   });
   try {
     let context = await browser.newContext(),
       page = await context.newPage();
+    // Collect unexpected client, console and HTTP failures for one final assertion.
     const errors = [];
     let expectedConflict = false;
+    // Reattach error listeners after each browser context is created.
     function observe() {
       page.on("pageerror", (e) => errors.push(e.message));
       page.on("console", (m) => {
@@ -62,16 +70,19 @@ async function testWorkspace(origin) {
       page.on("dialog", (d) => d.accept());
     }
     observe();
+    // Navigate and wait until the route-specific page heading is present.
     const visit = async (path) => {
       await page.goto(origin + path);
       await page.waitForSelector("main h1");
     };
+    // Click a submit button and wait for its success/error status notification.
     const saved = async (label, msg) => {
       await page.getByRole("button", { name: label, exact: true }).click();
       await page.getByRole("status").filter({ hasText: msg }).waitFor();
     };
     const sku = "QA-" + Date.now(),
       title = "Test " + sku;
+    // Exercise create, edit, archive and restore for one uniquely named test product.
     await visit("/products/add");
     await page.locator("#name").fill(title);
     await page.locator("#sku").fill(sku);
@@ -92,6 +103,7 @@ async function testWorkspace(origin) {
       .waitFor();
     await page.locator("#show-archived").check();
     await saved("Restore", "Product restored");
+    // Verify live projected balance, successful receipt and rejected over-issue.
     await visit("/stock");
     const id = await page
       .locator("#stock-in-select option")
@@ -114,6 +126,7 @@ async function testWorkspace(origin) {
     expectedConflict = false;
     await page.locator("#stock-out-qty").fill("6");
     await saved("Confirm Stock Out", "0 on hand");
+    // Check dashboard rendering, filters, transaction history and downloadable exports.
     await visit("/");
     await page.locator(".donut-legend-val").first().waitFor();
     await visit("/products?search=" + sku);
@@ -140,6 +153,7 @@ async function testWorkspace(origin) {
     await visit("/settings");
     await page.getByLabel("Default order").selectOption("ASC");
     await saved("Save preference", "Preference saved");
+    // A new context simulates a fresh browser session and checks preference persistence.
     await context.close();
     context = await browser.newContext();
     page = await context.newPage();
@@ -151,6 +165,7 @@ async function testWorkspace(origin) {
     async function productAfterReopen() {
       await page.locator("tbody tr").filter({ hasText: sku }).waitFor();
     }
+    // Probe narrow phones, tablet widths and desktop for horizontal overflow and usability.
     for (const width of [360, 390, 412, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       for (const path of [
@@ -197,11 +212,13 @@ async function testWorkspace(origin) {
         }
       }
     }
+    // A successful run must have no unexpected browser or network errors.
     assert.deepEqual(errors, []);
     console.log(
       "Product, ledger, alerts, exports, settings, new browser context and 40 responsive screen checks passed.",
     );
   } finally {
+    // Close the browser even when an assertion fails.
     await browser.close();
   }
 }

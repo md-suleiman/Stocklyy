@@ -18,6 +18,7 @@
    1. DESIGN TOKENS & CSS VARIABLES
    -------------------------------------------------------------------------- */
 :root {
+    /* Shared semantic tokens keep colors and spacing consistent across components. */
     --primary-navy: #17243A;
     --primary-navy-dark: #10192A;
     --primary-navy-surface: #1E2D47;
@@ -132,6 +133,7 @@ img, svg {
 
 /* Sidebar */
 .sidebar {
+    /* Fixed desktop rail; responsive rules turn it into an off-canvas mobile drawer. */
     position: fixed;
     left: 0;
     top: 0;
@@ -434,6 +436,7 @@ img, svg {
 
 /* Main Content Workspace & Centering */
 .main-wrapper {
+    /* Reserve the sidebar's width so the main workspace starts beside it on desktop. */
     margin-left: var(--sidebar-width);
     flex: 1;
     min-width: 0;
@@ -1044,6 +1047,7 @@ img, svg {
    9. DATA TABLES
    -------------------------------------------------------------------------- */
 .table-responsive {
+    /* Allow wide tables to scroll horizontally rather than breaking the page layout. */
     width: 100%;
     overflow-x: auto;
 }
@@ -1268,6 +1272,7 @@ img, svg {
 }
 
 .form-control:focus {
+    /* Visible focus treatment helps keyboard users locate the active field. */
     outline: none;
     border-color: var(--primary-blue);
     box-shadow: 0 0 0 3px rgba(59, 104, 204, 0.15);
@@ -1511,6 +1516,7 @@ textarea.form-control {
 }
 
 .stock-form-panel {
+    /* Tab selection controls which of the two movement forms is visible. */
     display: none;
 }
 
@@ -1720,6 +1726,7 @@ textarea.form-control {
    17. RESPONSIVE BREAKPOINTS (1920, 1440, 1024, 768, 480)
    -------------------------------------------------------------------------- */
 @media (max-width: 1200px) {
+    /* Collapse multi-column work areas before they become cramped. */
     .kpi-grid {
         grid-template-columns: repeat(2, 1fr);
     }
@@ -1751,6 +1758,7 @@ textarea.form-control {
 }
 
 @media (max-width: 768px) {
+    /* Replace the permanent sidebar with a toggleable drawer and stack page content. */
     .sidebar {
         transform: translateX(-100%);
     }
@@ -1817,6 +1825,7 @@ textarea.form-control {
 }
 
 @media (min-width: 381px) and (max-width: 768px) {
+    /* Keep two dashboard KPI cards per row on medium-sized phones. */
     .kpi-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 12px;
@@ -1831,6 +1840,7 @@ textarea.form-control {
 }
 
 @media (max-width: 480px) {
+    /* Give narrow-screen card headings room to wrap without clipping. */
     .card-header {
         align-items: flex-start;
         flex-wrap: wrap;

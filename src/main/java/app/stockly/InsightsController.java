@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+// Read-only reporting APIs and CSV export endpoints live under /api.
 @RestController
 @RequestMapping("/api")
 public class InsightsController {
@@ -14,14 +15,17 @@ public class InsightsController {
   private final JdbcTemplate db;
   private final java.time.Clock clock;
 
+  // Injected database access and clock keep queries and date windows consistent.
   public InsightsController(JdbcTemplate db, java.time.Clock clock) {
     this.db = db;
     this.clock = clock;
   }
 
+  // Shared join for ledger rows enriched with product name and SKU.
   private static final String LEDGER =
     "SELECT t.*, p.name, p.sku FROM stock_transactions t JOIN products p ON p.product_id=t.product_id";
 
+  // Aggregate active-product counts, stock value, depleted items, and low stock.
   private Map<String, Object> totals() {
     return db.queryForMap(
       """
@@ -34,12 +38,14 @@ public class InsightsController {
     );
   }
 
+  // Products at or below their reorder threshold are surfaced as alerts.
   private List<Map<String, Object>> alerts() {
     return db.queryForList(
       "SELECT * FROM products WHERE is_active=1 AND quantity<=reorder_level ORDER BY quantity,name"
     );
   }
 
+  // GET /api/reports: read-only report summary, alerts, and per-category totals.
   @org.springframework.transaction.annotation.Transactional(readOnly = true)
   @GetMapping("/reports")
   public Map<String, Object> reports() {
@@ -55,15 +61,20 @@ public class InsightsController {
     );
   }
 
+  // GET /api/dashboard: combine current totals with a seven-day movement chart
+  // and the six most recent ledger entries.
   @org.springframework.transaction.annotation.Transactional(readOnly = true)
   @GetMapping("/dashboard")
   public Map<String, Object> dashboard() {
+    // Build an entry for every day, including days with no stock movements.
     LocalDate end = WorkspaceTime.day(clock),
       start = end.minusDays(6);
     var days = new LinkedHashMap<String, long[]>();
     start
       .datesUntil(end.plusDays(1))
       .forEach(d -> days.put(d.toString(), new long[2]));
+    // Aggregate daily stock-in and stock-out units, then fill the matching
+    // two-element array: index 0 is received, index 1 is issued.
     db.query(
       """
       SELECT substr(created_at,1,10) AS day,transaction_type,sum(quantity) AS units FROM stock_transactions
@@ -86,6 +97,7 @@ public class InsightsController {
       "movement",
       days,
       "recent",
+      // Normalize the timestamp separator, then break ties by transaction ID.
       db.queryForList(
         LEDGER +
           " ORDER BY replace(t.created_at,'T',' ') DESC,t.transaction_id DESC LIMIT 6"
@@ -93,6 +105,7 @@ public class InsightsController {
     );
   }
 
+  // GET /api/transactions: apply optional filters, sorting, and pagination.
   @GetMapping("/transactions")
   public List<Map<String, Object>> transactions(
     @RequestParam(required = false) Long product_id,
@@ -104,12 +117,14 @@ public class InsightsController {
     @RequestParam(defaultValue = "1") int page,
     @RequestParam(required = false) Integer page_size
   ) {
+    // Validate the date range before constructing the query.
     if (
       date_from != null && date_to != null && date_from.isAfter(date_to)
     ) throw new ResponseStatusException(
       HttpStatus.BAD_REQUEST,
       "Invalid date range"
     );
+    // Use bind parameters for values so user input is not inserted into SQL text.
     StringBuilder sql = new StringBuilder(LEDGER + " WHERE 1=1");
     List<Object> args = new ArrayList<>();
     if (product_id != null) {
@@ -129,6 +144,7 @@ public class InsightsController {
       args.add(date_to.toString());
     }
     if (!search.isBlank()) {
+      // Search product name, SKU, or transaction reason with the same pattern.
       sql.append(
         " AND (lower(p.name) LIKE ? OR lower(p.sku) LIKE ? OR lower(t.reason) LIKE ?)"
       );
@@ -136,12 +152,16 @@ public class InsightsController {
         Collections.nCopies(3, "%" + search.toLowerCase(Locale.ROOT) + "%")
       );
     }
+    // User input selects only ascending or descending order; all other values default
+    // to descending, avoiding direct insertion of arbitrary SQL sort text.
     String order =
       sort.equalsIgnoreCase("ASC") || sort.equalsIgnoreCase("oldest")
         ? " ASC"
         : " DESC";
     sql.append(" ORDER BY replace(t.created_at,'T',' ')").append(order)
       .append(",t.transaction_id").append(order);
+    // Pagination requires positive values; requesting a later page also requires
+    // an explicit page size so the offset can be calculated.
     if (page < 1 || (page_size != null && page_size < 1) || (page > 1 && page_size == null))
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a positive page and page size");
     if (page_size != null) {
@@ -149,11 +169,14 @@ public class InsightsController {
       args.add(page_size);
       args.add((long) (page - 1) * page_size);
     }
+    // Convert the collected parameters to the Object[] expected by JdbcTemplate.
     return db.queryForList(sql.toString(), args.toArray());
   }
 
+  // GET /api/reports/export/{kind}: select one supported CSV data set.
   @GetMapping("/reports/export/{kind}")
   public ResponseEntity<String> export(@PathVariable String kind) {
+    // The path chooses between fixed queries; unknown export types return HTTP 404.
     String query = switch (kind) {
       case "products" -> """
       SELECT product_id AS "Product ID", sku AS "Product Code (SKU)", name AS "Name",
@@ -175,9 +198,11 @@ public class InsightsController {
         "Unknown export"
       );
     };
+    // ResultSetExtractor processes the whole result so it can build one CSV string.
     String csv = db.query(
       query,
       (org.springframework.jdbc.core.ResultSetExtractor<String>) rs -> {
+        // Column labels become the first CSV row.
         var meta = rs.getMetaData();
         var result = new StringBuilder();
         var cells = new ArrayList<String>();
@@ -189,7 +214,9 @@ public class InsightsController {
           cells.clear();
           for (int i = 1; i <= meta.getColumnCount(); i++) {
             String s = Objects.toString(rs.getObject(i), "");
+            // Prefix formula-like cell values to reduce spreadsheet formula injection risk.
             if (s.stripLeading().matches("(?s)^[=+@-].*")) s = "'" + s;
+            // Quote each cell and double embedded quotes per CSV escaping rules.
             cells.add("\"" + s.replace("\"", "\"\"") + "\"");
           }
           result.append(String.join(",", cells)).append("\r\n");
@@ -197,6 +224,7 @@ public class InsightsController {
         return result.toString();
       }
     );
+    // Return CSV with a download filename and UTF-8 content type.
     return ResponseEntity.ok()
       .header(
         "Content-Disposition",

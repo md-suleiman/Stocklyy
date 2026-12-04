@@ -15,14 +15,18 @@ import org.springframework.web.server.ResponseStatusException;
     "spring.datasource.hikari.maximum-pool-size=1",
   }
 )
+// Focused integration test for stock validation, audit rows and transaction rollback.
 class StockServiceTest {
 
+  // The test checks persisted product quantity and ledger contents directly.
   @Autowired
   JdbcTemplate db;
 
+  // Spring provides the same stock service used by production requests.
   @Autowired
   StockService service;
 
+  // Verify that movement records have correct balances and failures leave no partial writes.
   @Test
   void recordsBalancesAndRollsBackOnLedgerFailure() {
     db.execute(
@@ -41,12 +45,14 @@ class StockServiceTest {
         Integer.class
       )
     );
+    // Requests exceeding stock or using zero units must be rejected.
     assertThrows(ResponseStatusException.class, () ->
       service.move(1, 3, false, "insufficient")
     );
     assertThrows(ResponseStatusException.class, () ->
       service.move(1, 0, true, "zero")
     );
+    // Force ledger insertion to fail, then confirm the quantity update rolls back too.
     db.execute(
       "CREATE TRIGGER fail_ledger BEFORE INSERT ON stock_transactions BEGIN SELECT RAISE(ABORT,'ledger unavailable'); END"
     );

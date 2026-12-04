@@ -1,5 +1,7 @@
 import { escape } from "./format.js";
+// Display workspace preferences, stock rules and deployment information.
 export function settingsView({ app_info }) {
+  // Build the settings page from backend metadata rather than hard-coding environment details.
   let html = "";
   html += `
 <div class="page-header">

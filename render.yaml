@@ -1,5 +1,6 @@
 # Configuration of the existing service; the database is managed separately.
 services:
+  # Render runs the containerized Spring Boot service as a web application.
   - type: web
     name: stocklyy
     runtime: docker
@@ -8,6 +9,7 @@ services:
     region: singapore
     plan: free
     healthCheckPath: /health
+    # Database values are provided by Render's managed database references.
     envVars:
       - key: RENDER_DATABASE_URL
         fromDatabase:
@@ -22,4 +24,5 @@ services:
           name: stockly-preview-db-t41e
           property: password
       - key: SPRING_SQL_INIT_MODE
+        # Initialize the PostgreSQL schema when the service starts.
         value: always

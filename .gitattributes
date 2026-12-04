@@ -1,1 +1,2 @@
+# Keep the startup script's line endings stable when contributors use different operating systems.
 start.sh text eol=lf

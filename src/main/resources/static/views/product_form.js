@@ -1,4 +1,5 @@
 import { escape, money } from "./format.js";
+// Build the add/edit form and its live preview using values supplied by the router.
 export function product_formView({
   categories,
   errors,
@@ -6,6 +7,7 @@ export function product_formView({
   product,
   product_id,
 }) {
+  // Assemble the form as a string; dynamic data is escaped before it enters markup.
   let html = "";
   html += `
 
@@ -27,6 +29,7 @@ export function product_formView({
 
 
 `;
+  // Keep any validation messages visible together above the form.
   if (errors.length) {
     html += `
     <div class="alert alert-danger">
@@ -88,6 +91,7 @@ export function product_formView({
                         <label class="form-label" for="category">Category <span class="required">*</span></label>
                         <select id="category" name="category" class="form-control" required>
                             `;
+  // Mark the current category as selected while generating the category choices.
   for (const cat of categories) {
     html += `
                                 <option value="${escape(cat)}" `;
@@ -109,6 +113,7 @@ export function product_formView({
                     <p class="form-section-desc">Valuation and automatic alert triggering parameters.</p>
 
                     <div class="form-grid-`;
+  // Adding a product needs opening stock; editing keeps quantity controlled by stock movements.
   if (mode === "add") {
     html += `3`;
   } else {
@@ -122,6 +127,7 @@ export function product_formView({
                         </div>
 
                         `;
+  // The initial quantity input is shown only when creating a product.
   if (mode === "add") {
     html += `
                         <div class="form-group">

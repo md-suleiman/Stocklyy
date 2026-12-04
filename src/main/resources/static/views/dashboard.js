@@ -1,4 +1,5 @@
 import { escape, money, dateLabel } from "./format.js";
+// Build the dashboard HTML from summary, stock-health, movement and ledger data.
 export function dashboardView({
   health_stats,
   low_stock_products,
@@ -6,6 +7,7 @@ export function dashboardView({
   recent_transactions,
   stats,
 }) {
+  // Append strings as each dashboard section is assembled.
   let html = "";
   html += `
 
@@ -127,16 +129,19 @@ export function dashboardView({
         </div>
         <div class="card-body">
             `;
+  // Draw the seven-day chart only when at least one movement exists.
   if (movement_stats.has_movement) {
     html += `
                 <div class="movement-chart-container">
                     <div class="movement-bars-grid">
                         `;
+    // One column represents each date; individual bars show receipts and issues.
     for (const d of movement_stats.days) {
       html += `
                             <div class="movement-day-col" title="${escape(d.label)}: +${escape(d.stock_in)} in, -${escape(d.stock_out)} out">
                                 <div class="bars-pair">
                                     `;
+      // Omit zero-height bars so empty days have no misleading visual mark.
       if (d.stock_in_percentage > 0) {
         html += `<div class="bar-in" style="height: ${escape(d.stock_in_percentage)}%;" title="Stock In: ${escape(d.stock_in)}"></div>`;
       }
@@ -178,8 +183,10 @@ export function dashboardView({
         </div>
         <div class="card-body">
             `;
+  // Turn health counts into circumference segments for the inventory donut chart.
   const total = health_stats.total_active;
   if (total > 0) {
+    // Circumference of the chart circle; segment lengths are proportional to counts.
     const circ = 282.74;
     const h_pct = health_stats.healthy_count / total;
     const l_pct = health_stats.low_stock_count / total;
@@ -280,6 +287,7 @@ export function dashboardView({
         </div>
         <div class="card-body">
             `;
+  // Limit dashboard alerts to five rows while linking to the complete filtered catalog.
   if (low_stock_products.length) {
     html += `
                 <div class="alert-list">
@@ -294,6 +302,7 @@ export function dashboardView({
                             <div class="alert-item-meta">
                                 <span class="alert-item-qty">${escape(p.quantity)} / ${escape(p.reorder_level)}</span>
                                 <span class="badge `;
+      // Distinguish depleted products from products that are low but still available.
       if (p.quantity === 0) {
         html += `badge-danger`;
       } else {
@@ -352,6 +361,7 @@ export function dashboardView({
         </div>
         <div class="card-body no-padding">
             `;
+  // Show the latest movements as an audit snapshot, or an empty-state message.
   if (recent_transactions.length) {
     html += `
                 <div class="table-responsive">
@@ -367,6 +377,7 @@ export function dashboardView({
                         </thead>
                         <tbody>
                             `;
+    // Display no more than six records to keep the dashboard compact.
     for (const t of recent_transactions.slice(0, 6)) {
       html += `
                                 <tr>
@@ -374,6 +385,7 @@ export function dashboardView({
                                     <td class="cell-product-name" style="max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escape(t.product_name)}</td>
                                     <td>
                                         `;
+      // Label and color each operation by its ledger type.
       if (t.transaction_type === "STOCK_IN") {
         html += `
                                             <span class="badge badge-success">
